@@ -1,0 +1,22 @@
+node_modules/
+.pnpm-store/
+dist/
+/dist-demo/
+coverage/
+.vite/
+*.tsbuildinfo
+*.log
+
+.env
+.env.*
+!.env.example
+!.env.*.example
+
+.DS_Store
+.idea/
+.vscode/*
+!.vscode/extensions.json
+
+# * 个人笔记仅保留在本地
+/TODO.md
+/重要知识点.md

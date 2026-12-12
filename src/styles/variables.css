@@ -1,0 +1,15 @@
+.mvf {
+  --mvf-color-primary: #409eff;
+  --mvf-background: #fff;
+  --mvf-border-color: #dcdfe6;
+  --mvf-grid-color: var(--mvf-border-color);
+  --mvf-surface: #fff;
+  --mvf-text-color: #475569;
+  --mvf-node-radius: 6px;
+  --mvf-node-background: var(--mvf-surface);
+  --mvf-node-border-color: var(--mvf-border-color);
+  --mvf-edge-color: #64748b;
+  --mvf-handle-color: var(--mvf-color-primary);
+  --mvf-selection-fill: #d9ecff;
+  --mvf-control-radius: 5px;
+}

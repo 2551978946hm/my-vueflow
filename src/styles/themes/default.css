@@ -1,0 +1,37 @@
+.mvf {
+  @apply rounded-[12px];
+  background: var(--mvf-background);
+  border: 1px solid var(--mvf-border-color);
+}
+.mvf__node {
+  @apply rounded-node;
+  transition-property: box-shadow, background-color;
+}
+.mvf__node:hover { box-shadow: 0 3px 10px #0002; }
+.mvf__node--selected {
+  @apply outline-offset-2;
+  outline: 2px solid var(--mvf-color-primary);
+}
+
+.mvf-card {
+  @apply rounded-node;
+  background: var(--mvf-node-background);
+  border: 1px solid var(--mvf-node-border-color);
+}
+.mvf-card--start { @apply border-[#52bd98] bg-[#ecfdf5] text-[#087354]; }
+.mvf-card--end { @apply border-[#f18aa0] bg-[#fff1f3] text-[#ad314d]; }
+.mvf-card--start::before, .mvf-card--end::before {
+  @apply size-[10px] flex-none bg-current;
+  content: '';
+}
+.mvf-card--start::before { clip-path: polygon(0 0, 100% 50%, 0 100%); }
+.mvf-card--end::before { @apply rounded-[2px]; }
+
+.mvf__edges { color: var(--mvf-edge-color); }
+.mvf__edge-label {
+  @apply rounded-control bg-surface px-[6px] py-[1px] text-[12px] text-ink;
+  line-height: 18px;
+  border: 1px solid #dce3eb;
+}
+.mvf__edge--selected { @apply text-accent; }
+.mvf__edge-label--selected { @apply border-accent bg-[#ecf5ff] text-accent; }

@@ -1,0 +1,18 @@
+.mvf__edges {
+  @apply flow-overlay size-full overflow-visible;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.mvf__edge, .mvf__preview { @apply stroke-current stroke-2; }
+.mvf__edge-path, .mvf__preview { @apply fill-none; }
+.mvf__edge--selected { @apply stroke-[2.5]; }
+.mvf__edge-hit, .mvf__edge-label { cursor: var(--mvf-edge-cursor); }
+.mvf__edge-hit {
+  @apply fill-none stroke-transparent stroke-[14];
+  vector-effect: non-scaling-stroke;
+  pointer-events: stroke;
+}
+.mvf__edge-label {
+  @apply flow-centered pointer-events-auto max-w-[160px] select-none truncate;
+}
+.mvf__preview { stroke-dasharray: 5 4; }

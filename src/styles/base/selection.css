@@ -1,0 +1,6 @@
+.mvf__selection {
+  @apply stroke-accent stroke-1;
+  fill: var(--mvf-selection-fill);
+  fill-opacity: 0.55;
+  vector-effect: non-scaling-stroke;
+}

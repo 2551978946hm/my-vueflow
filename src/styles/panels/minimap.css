@@ -1,0 +1,9 @@
+.mvf-minimap {
+  @apply flow-surface pointer-events-none absolute z-2 h-[72px] w-[min(20%,150px)] rounded-node fill-[#909399];
+}
+.mvf-minimap__node--selected { @apply fill-accent; }
+.mvf-minimap__viewport {
+  @apply fill-accent stroke-accent stroke-1;
+  fill-opacity: 0.07;
+  vector-effect: non-scaling-stroke;
+}

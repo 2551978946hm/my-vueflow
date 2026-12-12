@@ -1,0 +1,21 @@
+@theme inline {
+  --color-accent: var(--mvf-color-primary);
+  --color-surface: var(--mvf-surface);
+  --color-ink: var(--mvf-text-color);
+  --radius-node: var(--mvf-node-radius);
+  --radius-control: var(--mvf-control-radius);
+}
+
+@utility flow-surface {
+  @apply bg-surface;
+  border: 1px solid var(--mvf-border-color);
+}
+
+@utility flow-overlay {
+  @apply absolute inset-[0] pointer-events-none;
+}
+
+@utility flow-centered {
+  @apply absolute;
+  transform: translate(-50%, -50%);
+}

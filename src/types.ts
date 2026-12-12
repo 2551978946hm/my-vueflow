@@ -1,0 +1,188 @@
+import type { Component, VNode } from 'vue'
+
+export interface Point {
+  x: number
+  y: number
+}
+
+export interface Rect extends Point {
+  width: number
+  height: number
+}
+
+export type NodeBounds = 'viewport' | 'unbounded' | Rect
+export type HandlePosition = 'top' | 'right' | 'bottom' | 'left'
+export type HandleType = 'source' | 'target'
+
+export interface HandleProps {
+  id: string
+  type: HandleType
+  position: HandlePosition
+}
+
+export interface FlowNode<Data = unknown> extends Point {
+  id: string
+  type?: string
+  label?: string
+  data?: Data
+}
+
+export interface NodeProps<Data = unknown> {
+  node: FlowNode<Data>
+  data: Data | undefined
+  selected: boolean
+}
+
+export interface Connection {
+  source: string
+  target: string
+  sourceHandle?: string
+  targetHandle?: string
+}
+
+export interface FlowEdge<Data = unknown> extends Connection {
+  id?: string
+  label?: string
+  data?: Data
+}
+
+export type EdgeKey = string | Connection | { id: string }
+export type NodePatch<Data = unknown> = Partial<Omit<FlowNode<Data>, 'id'>>
+export type EdgePatch<Data = unknown> = Partial<Omit<FlowEdge<Data>, 'id'>>
+
+export interface Viewport extends Point {
+  zoom: number
+}
+
+export interface FitViewOptions {
+  padding?: number
+  maxZoom?: number
+}
+
+export interface FlowSelection {
+  nodes: FlowNode[]
+  edges: FlowEdge[]
+}
+
+export interface NodePress {
+  nodeId: string
+  pointerStart: Point
+  nodeStart: Point
+}
+
+export interface NodeDrag {
+  node: FlowNode
+  nodes: FlowNode[]
+}
+
+export type BeforeHook<T> = (payload: T) => boolean | Promise<boolean>
+
+export interface FlowOptions {
+  nodeTypes?: Record<string, Component>
+  nodeBounds?: NodeBounds
+  beforeSelect?: BeforeHook<FlowSelection>
+  beforeDelete?: BeforeHook<FlowSelection>
+  beforeConnect?: BeforeHook<FlowEdge>
+  beforeDrag?: BeforeHook<NodeDrag>
+  readOnly?: boolean
+  nodesDraggable?: boolean
+  nodesConnectable?: boolean
+  elementsSelectable?: boolean
+  placingNode?: boolean
+  minZoom?: number
+  maxZoom?: number
+  fitView?: boolean
+  fitViewOptions?: FitViewOptions
+  zoomAtPointer?: boolean
+}
+
+export interface MyVueFlowProps extends FlowOptions {
+  nodes: FlowNode[]
+  edges: FlowEdge[]
+}
+
+export type MyVueFlowEvents = {
+  'update:nodes': [nodes: FlowNode[]]
+  'update:edges': [edges: FlowEdge[]]
+  place: [position: Point]
+  'node-press': [press: NodePress]
+  'node-click': [node: FlowNode, event: MouseEvent]
+  'node-dblclick': [node: FlowNode]
+  'node-drag-start': [drag: NodeDrag]
+  'node-drag': [drag: NodeDrag]
+  'node-drag-stop': [drag: NodeDrag]
+  'edge-click': [edge: FlowEdge, event: MouseEvent]
+  'edge-dblclick': [edge: FlowEdge]
+  'connect-start': [start: Pick<Connection, 'source' | 'sourceHandle'>]
+  connect: [edge: FlowEdge]
+  'connect-end': [edge: FlowEdge | null]
+  'canvas-click': [point: Point, event: MouseEvent]
+  'canvas-dblclick': [point: Point, event: MouseEvent]
+  'viewport-change': [viewport: Viewport]
+  'selection-change': [selection: FlowSelection]
+  delete: [removed: FlowSelection]
+}
+
+export interface MyVueFlowInstance {
+  getNodes(): FlowNode[]
+  getNode(id: string): FlowNode | undefined
+  addNode(node: FlowNode): Promise<boolean>
+  updateNode(id: string, patch: NodePatch): Promise<boolean>
+  removeNode(id: string): Promise<boolean>
+  getEdges(): FlowEdge[]
+  getEdge(key: EdgeKey): FlowEdge | undefined
+  addEdge(edge: FlowEdge): Promise<boolean>
+  updateEdge(key: EdgeKey, patch: EdgePatch): Promise<boolean>
+  removeEdge(key: EdgeKey): Promise<boolean>
+  getViewport(): Viewport
+  setViewport(viewport: Partial<Viewport>): boolean
+  setCenter(x: number, y: number, zoom?: number): boolean
+  panBy(dx: number, dy: number): boolean
+  zoomTo(scale: number): boolean
+  zoomIn(): boolean
+  zoomOut(): boolean
+  fitView(options?: FitViewOptions): boolean
+  resetView(): boolean
+}
+
+export interface ToolbarProps extends Pick<MyVueFlowInstance, 'fitView' | 'resetView'> {
+  zoom: number
+  busy: boolean
+  canDelete: boolean
+  deleteSelection(): boolean | undefined | Promise<boolean | undefined>
+}
+
+export type PanelPosition = 'top-left' | 'top-right' | 'bottom-left' | 'bottom-right'
+export type BackgroundVariant = 'dots' | 'lines' | 'cross'
+
+export interface BackgroundProps {
+  variant?: BackgroundVariant
+  gap?: number
+  size?: number
+  color?: string
+}
+
+export interface MiniMapProps {
+  position?: PanelPosition
+}
+
+export interface ControlsProps {
+  position?: PanelPosition
+}
+
+export type MyVueFlowSlots = {
+  default?: () => VNode[]
+  toolbar?: (props: ToolbarProps) => VNode[]
+}
+
+type EmitOptions = {
+  [K in keyof MyVueFlowEvents]: (...args: MyVueFlowEvents[K]) => void
+}
+
+type CamelCase<S extends string> = S extends `${infer Head}-${infer Tail}`
+  ? `${Head}${Capitalize<CamelCase<Tail>>}`
+  : S
+
+export type MyVueFlowListeners = {
+  [K in keyof EmitOptions as `on${Capitalize<CamelCase<K>>}`]?: EmitOptions[K]
+}

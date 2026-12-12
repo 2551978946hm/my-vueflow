@@ -1,0 +1,10 @@
+.mvf__node {
+  cursor: var(--mvf-node-cursor);
+  @apply pointer-events-auto absolute box-border touch-none select-none;
+}
+.mvf__node--dragging { @apply z-1 cursor-grabbing; }
+
+.mvf-card {
+  @apply box-border flex h-full items-center justify-center gap-[7px] px-[12px] py-[0];
+}
+.mvf-card__label { @apply truncate; }

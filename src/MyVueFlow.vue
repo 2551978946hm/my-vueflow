@@ -1,0 +1,164 @@
+<script setup lang="ts">
+import { provide } from 'vue'
+import { flowKey } from './panels/flowContext.js'
+import { nodeWidth, nodeHeight } from './core/geometry.js'
+import DefaultNode from './nodes/DefaultNode.vue'
+import NodeContent from './nodes/NodeContent.vue'
+import { useFlowState } from './composables/useFlowState.js'
+import { useSelection } from './composables/useSelection.js'
+import { useNodeDrag } from './composables/useNodeDrag.js'
+import { useCanvasGestures } from './composables/useCanvasGestures.js'
+import { useEdgeLayout } from './composables/useEdgeLayout.js'
+import { useConnections } from './composables/useConnections.js'
+import { useGraphApi } from './composables/useGraphApi.js'
+import type { FlowNode, FlowEdge, FlowOptions, MyVueFlowEvents, MyVueFlowInstance, MyVueFlowSlots } from './types.js'
+
+const nodes = defineModel<FlowNode[]>('nodes', { required: true })
+const edges = defineModel<FlowEdge[]>('edges', { required: true })
+const props = withDefaults(defineProps<FlowOptions>(), {
+  nodeTypes: () => ({}),
+  nodeBounds: 'viewport',
+  nodesDraggable: true,
+  nodesConnectable: true,
+  elementsSelectable: true,
+  minZoom: 0.5,
+  maxZoom: 2,
+  zoomAtPointer: true,
+})
+const emit = defineEmits<Omit<MyVueFlowEvents, 'update:nodes' | 'update:edges'>>()
+defineSlots<MyVueFlowSlots>()
+
+function rendererFor(type?: string) {
+  return type && Object.hasOwn(props.nodeTypes, type) ? props.nodeTypes[type] : DefaultNode
+}
+
+const state = useFlowState(props, nodes, edges, emit)
+const {
+  canvas, edgeLayer, byId, canWrite, placing, busy, canDrag, canConnect, suppressClick,
+  panStart, activePointer, pan, zoom, visibleArea, limits, viewApi,
+} = state
+const { fitView, resetView } = viewApi
+
+const selection = useSelection(state)
+const { selectedNodes, selectedEdges, selectEdge, canDelete, deleteSelection, removeItems } = selection
+const { press, recordPress, moveNode, endDrag } = useNodeDrag(state, selection)
+const {
+  wheelZoom, pressCanvas, canvasClick, movePan, moveMarquee, endCanvasGesture, box,
+} = useCanvasGestures(state, selection)
+
+const layout = useEdgeLayout(state, selectedEdges)
+const { registry, ports, edgeKey, lines, labeledLines } = layout
+const {
+  preview, editEdge, replaceEdge, saveConnection,
+  startConnection, moveConnection, finishConnection, cancelConnection,
+} = useConnections(state, selection, layout)
+
+const graphApi = useGraphApi({
+  nodes, edges, byId, edgeKey, canWrite, replaceEdge, remove: removeItems, connect: saveConnection,
+})
+defineExpose({ ...graphApi, ...viewApi } satisfies MyVueFlowInstance)
+
+provide(flowKey, { nodes, selectedNodes, pan, zoom, visibleArea, busy, limits, viewApi })
+</script>
+
+<template>
+  <slot name="toolbar" v-bind="{ zoom, busy, canDelete, deleteSelection, resetView, fitView }" />
+  <section
+    ref="canvas"
+    tabindex="0"
+    @keydown.delete.self.prevent="deleteSelection"
+    class="mvf"
+    data-mvf-canvas
+    :class="{
+      'mvf--panning': panStart,
+      'mvf--placing': placing,
+      'mvf--draggable': canDrag,
+      'mvf--connectable': canConnect,
+      'mvf--selectable': elementsSelectable,
+    }"
+    aria-label="节点画布"
+    @wheel.prevent="wheelZoom"
+    @pointerdown.self="pressCanvas"
+    @click.self="canvasClick('canvas-click', $event)"
+    @dblclick.self="canvasClick('canvas-dblclick', $event)"
+    @pointermove="movePan($event); moveMarquee($event)"
+    @pointerup="endCanvasGesture"
+    @pointercancel="endCanvasGesture"
+    @lostpointercapture="endCanvasGesture"
+  >
+    <div class="mvf__viewport" :style="{ transform: `translate(${pan.x}px, ${pan.y}px) scale(${zoom})` }">
+      <svg ref="edgeLayer" class="mvf__edges" aria-label="节点连线">
+        <g v-for="line in lines" :key="line.id" class="mvf__edge"
+          :class="{ 'mvf__edge--selected': selectedEdges.has(line.edge) }">
+          <path class="mvf__edge-path" :d="line.path" />
+          <path class="mvf__edge-hit" :d="line.path"
+            @pointerdown="selectEdge(line.edge, $event)"
+            @click="emit('edge-click', line.edge, $event)"
+            @dblclick.stop="editEdge(line.edge)" />
+        </g>
+        <rect v-if="box" class="mvf__selection" v-bind="box" />
+        <path v-if="preview" class="mvf__preview" :d="preview" />
+      </svg>
+      <span
+        v-for="line in labeledLines"
+        :key="line.id"
+        class="mvf__edge-label"
+        :class="{ 'mvf__edge-label--selected': selectedEdges.has(line.edge) }"
+        :style="{ left: line.labelX + 'px', top: line.labelY + 'px' }"
+        :title="line.edge.label"
+        @pointerdown.stop="selectEdge(line.edge, $event)"
+        @click="emit('edge-click', line.edge, $event)"
+        @dblclick.stop="editEdge(line.edge)"
+      >{{ line.edge.label }}</span>
+      <div
+        v-for="node in nodes"
+        :key="node.id"
+        class="mvf__node"
+        :class="{
+          'mvf__node--selected': selectedNodes.has(node.id),
+          'mvf__node--dragging': press?.nodeId === node.id && activePointer !== null,
+        }"
+        :style="{ left: node.x + 'px', top: node.y + 'px', width: nodeWidth + 'px', height: nodeHeight + 'px' }"
+        @click="!suppressClick && emit('node-click', node, $event)"
+        @dblclick="!readOnly && !busy && !placing && emit('node-dblclick', node)"
+        @pointerdown="recordPress(node, $event)"
+        @pointermove="moveNode(node, $event)"
+        @pointerup="endDrag"
+        @pointercancel="endDrag"
+        @lostpointercapture="endDrag"
+      >
+        <NodeContent
+          @register="handles => registry.set(node.id, handles)"
+          @unregister="registry.delete(node.id)"
+        >
+          <component
+            :is="rendererFor(node.type)"
+            :node="node"
+            :data="node.data"
+            :selected="selectedNodes.has(node.id)"
+          />
+        </NodeContent>
+        <span
+          v-for="port in ports.get(node.id)"
+          :key="JSON.stringify([port.type, port.id])"
+          class="mvf__handle"
+          :class="`mvf__handle--${port.type}`"
+          :style="{ left: port.x + 'px', top: port.y + 'px' }"
+          :data-mvf-input="port.type === 'target' ? node.id : undefined"
+          :data-mvf-handle="port.id"
+          :title="(port.type === 'source' ? '输出' : '输入') + (port.id ? ' · ' + port.id : '')"
+          @click.stop
+          @dblclick.stop
+          @pointerdown.stop="startConnection(node, port, $event)"
+          @pointermove="moveConnection"
+          @pointerup="finishConnection"
+          @pointercancel="cancelConnection"
+          @lostpointercapture="cancelConnection"
+        ></span>
+      </div>
+    </div>
+    <slot />
+  </section>
+</template>
+
+<style src="./styles/index.css"></style>

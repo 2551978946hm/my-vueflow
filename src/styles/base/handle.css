@@ -1,0 +1,12 @@
+.mvf__handle {
+  cursor: var(--mvf-handle-cursor);
+  @apply flow-centered grid size-[20px] place-items-center;
+}
+
+/* * 端口外半径与 edgeGeometry 中的箭头偏移保持一致。 */
+.mvf__handle::after {
+  @apply box-content size-[10px] rounded-full bg-surface;
+  content: '';
+  border: 2px solid var(--mvf-handle-color);
+}
+.mvf__handle--source::after { background: var(--mvf-handle-color); }

@@ -1,0 +1,15 @@
+.mvf {
+  --mvf-node-cursor: default;
+  --mvf-edge-cursor: default;
+  --mvf-handle-cursor: var(--mvf-node-cursor);
+  @apply relative isolate h-[320px] cursor-grab touch-none overflow-hidden;
+}
+.mvf--selectable {
+  --mvf-edge-cursor: pointer;
+  --mvf-node-cursor: pointer;
+}
+.mvf--draggable { --mvf-node-cursor: grab; }
+.mvf--connectable { --mvf-handle-cursor: crosshair; }
+.mvf--placing { @apply cursor-crosshair; }
+.mvf--panning { @apply cursor-grabbing; }
+.mvf__viewport { @apply flow-overlay z-1 origin-top-left; }

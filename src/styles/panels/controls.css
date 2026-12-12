@@ -1,0 +1,22 @@
+.mvf-controls {
+  @apply flow-surface absolute z-2 flex cursor-default select-none items-center rounded-[8px] p-[3px] text-ink;
+  box-shadow: 0 2px 8px #0f172a0d;
+}
+.mvf-controls__zoom {
+  @apply min-w-[42px] text-center;
+  font-family: system-ui, sans-serif;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.mvf-controls__button {
+  @apply grid size-[30px] cursor-pointer place-items-center rounded-control p-[0] text-inherit;
+  border: 0;
+  background: transparent;
+}
+.mvf-controls__button:hover:enabled { @apply bg-[#eff6ff] text-[#2563eb]; }
+.mvf-controls__button:disabled { @apply cursor-default opacity-35; }
+.mvf-controls__icon {
+  @apply size-[18px] fill-none stroke-current stroke-[1.7];
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
