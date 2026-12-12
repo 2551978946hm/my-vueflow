@@ -7,7 +7,12 @@
     "build": "vite build --mode library && vue-tsc -p tsconfig.build.json",
     "build:demo": "vite build",
     "typecheck": "vue-tsc --noEmit && pnpm run build && vue-tsc -p tests/types/tsconfig.json && tsc -p tests/tsconfig.json",
-    "test": "pnpm run build && node --test tests/*.test.ts"
+    "test": "pnpm run build && node --test tests/*.test.ts",
+    "docs:dev": "pnpm run docs:prepare && vitepress dev docs",
+    "docs:build": "pnpm run docs:prepare && vitepress build docs",
+    "docs:preview": "vitepress preview docs",
+    "docs:typecheck": "pnpm run build && vue-tsc -p docs/tsconfig.json --noEmit",
+    "docs:prepare": "pnpm run build && pnpm run build:demo --base /my-vueflow/demo/ --outDir ../docs/public/demo"
   },
   "devDependencies": {
     "@tailwindcss/vite": "^4.3.5",
@@ -17,6 +22,7 @@
     "tailwindcss": "^4.3.5",
     "typescript": "~5.9.3",
     "vite": "^8.0.0",
+    "vitepress": "1.6.4",
     "vue": "^3.5.0",
     "vue-tsc": "^3.4.1"
   },
@@ -33,5 +39,6 @@
   "peerDependencies": {
     "vue": "^3.5.0"
   },
-  "types": "./dist/index.d.ts"
+  "types": "./dist/index.d.ts",
+  "packageManager": "pnpm@11.23.0"
 }

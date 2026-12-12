@@ -1,0 +1,46 @@
+import { defineConfig } from 'vitepress'
+import { fileURLToPath } from 'node:url'
+
+const base = '/my-vueflow/'
+const repo = 'https://github.com/2551978946hm/my-vueflow'
+function links(section: string, pages: Record<string, string>) {
+  return Object.entries(pages).map(([slug, text]) => ({ text, link: '/' + section + '/' + slug }))
+}
+
+export default defineConfig({
+  lang: 'zh-CN',
+  title: 'my-vueflow',
+  description: '用 Vue 3 和 TypeScript 构建可交互的流程图',
+  base,
+  head: [['link', { rel: 'icon', href: base + 'flow.svg' }]],
+  vite: {
+    resolve: {
+      alias: [
+        { find: /^my-vueflow$/, replacement: fileURLToPath(new URL('../../dist/my-vueflow.js', import.meta.url)) },
+        { find: 'my-vueflow/style.css', replacement: fileURLToPath(new URL('../../dist/style.css', import.meta.url)) },
+      ],
+    },
+  },
+  themeConfig: {
+    logo: '/flow.svg',
+    nav: [
+      { text: '指南', link: '/guide/' },
+      { text: '示例', link: '/examples/' },
+      { text: 'API', link: '/api' },
+      { text: '在线体验', link: '/demo/', target: '_blank' },
+    ],
+    sidebar: [
+      { text: '使用指南', items: links('guide', { '': '项目介绍', 'quick-start': '快速开始', concepts: '核心概念', nodes: '节点与连接点', edges: '连线与标签', canvas: '画布与视图', interaction: '交互与权限', advanced: '进阶用法' }) },
+      { text: '交互示例', items: links('examples', { '': '全部示例', basic: '基础流程图', 'custom-node': '自定义节点', handles: '自定义连接点', labels: '连线标签', bounds: '节点边界', viewport: '视图控制', panels: '画布组件', selection: '选择与框选', readonly: '只读模式', hooks: '前置钩子', methods: '编程式 API', theme: '主题定制' }) },
+      { text: 'API 参考', items: [{ text: '接口索引', link: '/api' }, ...links('api', { flow: 'MyVueFlow', handle: 'Handle', background: 'Background', minimap: 'MiniMap', controls: 'Controls', events: '事件与钩子', methods: '实例方法', types: 'TypeScript', styles: 'CSS 变量' })] },
+    ],
+    socialLinks: [{ icon: 'github', link: repo }],
+    search: { provider: 'local', options: { locales: { root: { translations: {
+      button: { buttonText: '搜索文档', buttonAriaLabel: '搜索文档' },
+      modal: { noResultsText: '没有找到相关内容', resetButtonTitle: '清空搜索', footer: { selectText: '选择', navigateText: '切换', closeText: '关闭' } },
+    } } } } },
+    outline: { label: '本页目录' },
+    docFooter: { prev: '上一页', next: '下一页' },
+    sidebarMenuLabel: '目录', returnToTopLabel: '回到顶部', darkModeSwitchLabel: '外观',
+  },
+})

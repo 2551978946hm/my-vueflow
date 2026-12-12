@@ -1,0 +1,4 @@
+{
+  "extends": "../tsconfig.json",
+  "include": ["components/**/*.vue", "examples/**/*.vue", ".vitepress/config.ts", ".vitepress/theme/**/*.ts"]
+}

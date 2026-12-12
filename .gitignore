@@ -20,3 +20,6 @@ coverage/
 # * 个人笔记仅保留在本地
 /TODO.md
 /重要知识点.md
+
+/docs/.vitepress/cache/
+/docs/public/demo/

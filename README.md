@@ -2,7 +2,7 @@
 
 用 Vue 3 和 TypeScript 编写的流程图组件。父组件通过 `v-model:nodes` 和 `v-model:edges` 保存流程数据，画布负责拖动、连线、选择和缩放。你可以用 Vue 组件定义节点外观，用前置钩子控制哪些操作可以执行。
 
-[组件与 API](docs/api.md) · [完整示例](demo/App.vue) · [类型定义](src/types.ts)
+[官网与指南](https://2551978946hm.github.io/my-vueflow/) · [在线体验](https://2551978946hm.github.io/my-vueflow/demo/) · [组件与 API](docs/api.md) · [完整示例](demo/App.vue) · [类型定义](src/types.ts)
 
 ## 运行示例
 
@@ -57,10 +57,14 @@ const edges = ref<FlowEdge[]>([
 
 ## 定制画布
 
-- **自定义节点**。通过 `node-types` 注册组件，用 `Handle` 声明输入和输出端口。参考[审核节点](demo/ReviewNode.vue)和[多端口连线示例](docs/api.md#自定义连接点-handle)。
-- **控制编辑权限**。用 `read-only` 展示只读流程，或通过[操作前置钩子](docs/api.md#操作前置钩子)在删除前弹窗确认、在连线前校验业务规则。
-- **从外部操作画布**。通过[组件实例](docs/api.md#编程式-api)增删节点、更新连线或调用 `fitView()`，通过[交互事件](docs/api.md#交互事件)获取选中项和视图变化。
+- **自定义节点**。通过 `node-types` 注册组件，用 `Handle` 声明输入和输出端口。参考[审核节点](demo/ReviewNode.vue)和[多端口连线示例](docs/api/handle.md#自定义连接点-handle)。
+- **控制编辑权限**。用 `read-only` 展示只读流程，或通过[操作前置钩子](docs/api/events.md#操作前置钩子)在删除前弹窗确认、在连线前校验业务规则。
+- **从外部操作画布**。通过[组件实例](docs/api/methods.md#编程式-api)增删节点、更新连线或调用 `fitView()`，通过[交互事件](docs/api/events.md#交互事件)获取选中项和视图变化。
 - **调整主题**。在画布容器内覆盖[样式变量](src/styles/variables.css)，可分别设置节点、连线和端口的颜色。
+
+## 本地文档站
+
+运行 `pnpm docs:dev` 启动文档站。运行 `pnpm docs:build` 构建文档和完整示例，再用 `pnpm docs:preview` 预览合并后的站点。`pnpm docs:typecheck` 检查文档组件、交互示例与配置。
 
 ## 构建与测试
 
