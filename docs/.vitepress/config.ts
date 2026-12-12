@@ -27,7 +27,7 @@ export default defineConfig({
       { text: '指南', link: '/guide/' },
       { text: '示例', link: '/examples/' },
       { text: 'API', link: '/api' },
-      { text: '在线体验', link: '/demo/', target: '_blank' },
+      { text: '在线体验', link: '/demo/index.html', target: '_blank' },
     ],
     sidebar: [
       { text: '使用指南', items: links('guide', { '': '项目介绍', 'quick-start': '快速开始', concepts: '核心概念', nodes: '节点与连接点', edges: '连线与标签', canvas: '画布与视图', interaction: '交互与权限', advanced: '进阶用法' }) },
