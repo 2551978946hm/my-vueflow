@@ -4,11 +4,10 @@ import { constrainDrag } from '../core/geometry.js'
 import type { FlowState } from './useFlowState.js'
 import type { Selection } from './useSelection.js'
 
-function edgeSpeed(position: number, size: number) {
-  const margin = Math.min(40, size / 2)
-  const distance = Math.min(position, size - position)
-  if (distance >= margin) return 0
-  return (position < margin ? 1 : -1) * 600 * (1 - Math.max(0, distance) / margin)
+function edgeSpeed(overflow: number, step: number, previous: number) {
+  if (Math.abs(overflow) < 1e-6 || overflow * step < 0) return 0
+  if (!step) return previous
+  return -Math.sign(overflow) * Math.min(600, 80 + Math.abs(overflow) * 13)
 }
 
 export function useNodeDrag(state: FlowState, selection: Selection) {
@@ -30,6 +29,7 @@ export function useNodeDrag(state: FlowState, selection: Selection) {
 
   function stopPan() {
     if (frame !== undefined) cancelAnimationFrame(frame)
+    speed = { x: 0, y: 0 }
     frame = lastTime = undefined
   }
 
@@ -69,7 +69,7 @@ export function useNodeDrag(state: FlowState, selection: Selection) {
           dragGroup.set(item.id, { x: item.x, y: item.y })
         }
       }
-      if (queuedMove) moveNode(node, queuedMove)
+      replayMove(node)
     }
 
     if (props.elementsSelectable && !selectedNodes.value.has(node.id)) {
@@ -81,7 +81,6 @@ export function useNodeDrag(state: FlowState, selection: Selection) {
 
   const dragBounds = computed(() => {
     const bounds = props.nodeBounds
-    if (bounds === 'unbounded') return null
     if (typeof bounds === 'object' && bounds && [bounds.x, bounds.y, bounds.width, bounds.height].every(Number.isFinite)
       && bounds.width > 0 && bounds.height > 0) return bounds
     return visibleArea.value
@@ -94,41 +93,51 @@ export function useNodeDrag(state: FlowState, selection: Selection) {
   function moveNode(node: FlowNode, event: PointerEvent) {
     if (activePointer.value !== event.pointerId || press.value?.nodeId !== node.id) return
 
+    const { pointerStart } = press.value
+    const stepX = event.clientX - (queuedMove?.clientX ?? pointerStart.x)
+    const stepY = event.clientY - (queuedMove?.clientY ?? pointerStart.y)
     queuedMove = event
     if (pending.value) {
       suppressClick.value = true
       return
     }
-    const { pointerStart } = press.value
-    let x = event.clientX - pointerStart.x
-    let y = event.clientY - pointerStart.y
+    const x = (event.clientX - pointerStart.x) / zoom.value
+    const y = (event.clientY - pointerStart.y) / zoom.value
     if (x || y) suppressClick.value = true
-    if (props.nodeBounds === 'unbounded' && canvas.value) {
-      const { left, top, width, height } = canvas.value.getBoundingClientRect()
-      if (width > 0 && height > 0) {
-        const px = event.clientX - left
-        const py = event.clientY - top
-        // * 指针离开画布后，抓取点停在边缘，由视口平移继续拖动。
-        x = left + Math.max(0, Math.min(width, px)) - pointerStart.x
-        y = top + Math.max(0, Math.min(height, py)) - pointerStart.y
-        if (lastDrag) autoPan(node, edgeSpeed(px, width), edgeSpeed(py, height))
+    const free = props.nodeBounds === 'unbounded'
+    // * 用拖动开始时的视口计算整组选区的可用位移，避免自动平移改变触发边界。
+    const bounds = free ? {
+      ...visibleArea.value, x: -initialPan.x / zoom.value, y: -initialPan.y / zoom.value,
+    } : dragBounds.value
+    const { dx, dy } = constrainDrag(x, y, dragRects(), bounds)
+    if (lastDrag) {
+      if (free) {
+        autoPan(
+          node,
+          edgeSpeed((x - dx) * zoom.value, stepX, speed.x),
+          edgeSpeed((y - dy) * zoom.value, stepY, speed.y),
+        )
       }
+      return applyDrag(
+        node,
+        dx + (initialPan.x - pan.value.x) / zoom.value,
+        dy + (initialPan.y - pan.value.y) / zoom.value,
+      )
     }
-    // * 松手前始终按同一拖动起点计算，抵消视口累计平移。
-    const { dx, dy } = constrainDrag(
-      (x + initialPan.x - pan.value.x) / zoom.value,
-      (y + initialPan.y - pan.value.y) / zoom.value,
-      dragRects(), dragBounds.value,
-    )
-    if (lastDrag) return applyDrag(node, dx, dy)
-    if (!dx && !dy) return
+    if (free ? !x && !y : !dx && !dy) return
     const group = { node, nodes: nodes.value.filter(item => dragGroup.has(item.id)) }
     return check('beforeDrag', group, allowed => {
       if (!allowed || !canDrag.value) return cancelDrag()
       lastDrag = group
       emit('node-drag-start', group)
-      if (queuedMove) moveNode(node, queuedMove)
+      replayMove(node)
     })
+  }
+
+  function replayMove(node: FlowNode) {
+    const event = queuedMove
+    queuedMove = null
+    if (event) moveNode(node, event)
   }
 
   function autoPan(node: FlowNode, x: number, y: number) {

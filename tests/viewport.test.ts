@@ -135,14 +135,15 @@ test('switching drag bounds works at half zoom', async t => {
   assert.deepEqual(await drag(500, -200), [[702, 0], [140, 90]])
   props.nodeBounds = 'unbounded'
   await nextTick()
-  assert.deepEqual(await drag(-500, 400), [[-298, 800], [140, 90]])
+  assert.deepEqual(await drag(-300, 150), [[102, 300], [140, 90]])
+  props.nodes[0] = { id: 'a', x: -298, y: 800 }
   props.nodeBounds = 'viewport'
   await nextTick()
   assert.deepEqual(await drag(-10, 10), [[-298, 800], [140, 90]])
   assert.deepEqual(await drag(20, -20), [[-258, 760], [140, 90]])
 })
 
-test('default drag pans continuously at corners and compensates the selection at half zoom', async t => {
+function mockFrames(t: TestContext) {
   let frame: FrameRequestCallback | undefined
   browserMocks.requestAnimationFrame = (callback: FrameRequestCallback) => {
     frame = callback
@@ -150,40 +151,72 @@ test('default drag pans continuously at corners and compensates the selection at
   }
   browserMocks.cancelAnimationFrame = () => { frame = undefined }
   t.after(() => { delete browserMocks.requestAnimationFrame; delete browserMocks.cancelAnimationFrame })
-  const { root, props, item, event, select, flow } = dragFixture(t, { maxZoom: 0.5 })
-  tree(root).find(el => el.tag === 'section')!.getBoundingClientRect = () => ({
-    left: 100, top: 50, width: 400, height: 300,
-  })
+  return () => frame
+}
+
+test('pan only starts beyond the dragged node edges, with the pointer still inside', async t => {
+  const frame = mockFrames(t)
+  const { item, event, flow } = dragFixture(t, { nodes: [{ id: 'a', x: 150, y: 100 }] })
+  await nextTick()
+  const node = item(0)
+  for (const [dx, dy] of [[-150, 0], [152, 0], [0, -100], [0, 148]]) {
+    flow.resetView()
+    await nextTick()
+    node.props.onPointerdown({ ...event, currentTarget: node, clientX: 199, clientY: 126 })
+    const move = (extra: number) => node.props.onPointermove({
+      ...event, clientX: 199 + dx + Math.sign(dx) * extra, clientY: 126 + dy + Math.sign(dy) * extra,
+    })
+    move(0)
+    assert.equal(frame(), undefined)
+    move(4)
+    frame()!(100)
+    await nextTick()
+    const { x, y } = flow.getViewport()
+    assert.equal(Math.sign(x) + Math.sign(dx), 0)
+    assert.equal(Math.sign(y) + Math.sign(dy), 0)
+    move(3)
+    assert.equal(frame(), undefined)
+    node.props.onPointermove({ ...event, clientX: 199 + x, clientY: 126 + y })
+    node.props.onPointercancel(event)
+    await nextTick()
+  }
+})
+
+test('default drag pans continuously at corners and compensates the selection at half zoom', async t => {
+  const frame = mockFrames(t)
+  const { props, item, event, select, flow } = dragFixture(t, { maxZoom: 0.5 })
   await nextTick()
   select(0)
   select(1)
   const node = item(0)
   node.props.onPointerdown({ ...event, currentTarget: node, clientX: 120, clientY: 70 })
   const move = (clientX: number, clientY: number) => node.props.onPointermove({ ...event, clientX, clientY })
-  move(490, 60)
-  frame!(100)
+  move(401, 60)
+  assert.equal(frame(), undefined)
+  move(405, 56)
+  frame()!(100)
   await nextTick()
   const first = flow.getViewport()
-  frame!(116)
+  frame()!(116)
   await nextTick()
   const { x, y } = flow.getViewport()
   assert.ok(x < first.x && y > first.y)
   const [a, b] = props.nodes
-  assert.ok(Math.abs(a.x * 0.5 + x - 375) < 1e-8)
+  assert.ok(Math.abs((b.x + 98) * 0.5 + x - 400) < 1e-8)
   assert.ok(Math.abs(a.y * 0.5 + y) < 1e-8)
   assert.ok(Math.abs(b.x - a.x - 130) < 1e-8)
   assert.ok(Math.abs(b.y - a.y - 70) < 1e-8)
   move(300, 200)
-  assert.equal(frame, undefined)
+  assert.equal(frame(), undefined)
   move(540, 200)
-  assert.ok(frame)
+  assert.ok(frame())
   node.props.onPointerup({ ...event, type: 'pointerup' })
-  assert.equal(frame, undefined)
+  assert.equal(frame(), undefined)
   props.nodeBounds = 'viewport'
   await nextTick()
   node.props.onPointerdown({ ...event, currentTarget: node })
   move(540, 200)
-  assert.equal(frame, undefined)
+  assert.equal(frame(), undefined)
   node.props.onPointercancel(event)
 })
 
