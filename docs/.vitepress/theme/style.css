@@ -21,6 +21,30 @@
 }
 .VPNavBarTitle .title { letter-spacing: -.5px; font-size: 19px; }
 .VPNavBarTitle .logo { height: 30px; }
+.VPNavBar .VPNavBarMenu { gap: 4px; }
+.VPNavBar .VPNavBarMenuLink { line-height: 36px; }
+.VPSidebar .VPSidebarItem > .item > a.link {
+  margin: 2px -12px;
+  padding: 2px 12px;
+}
+.VPNavBar .VPNavBarMenuLink,
+.VPSidebar .VPSidebarItem > .item > a.link {
+  border-radius: 8px;
+  transition: background-color 150ms, color 150ms, box-shadow 150ms;
+}
+.VPNavBar .VPNavBarMenuLink:is(:hover, :focus-visible),
+.VPSidebar .VPSidebarItem > .item > a.link:is(:hover, :focus-visible) {
+  background-color: color-mix(in srgb, var(--vp-c-brand-1) 9%, transparent);
+}
+.VPNavBar .VPNavBarMenuLink.active,
+.VPSidebar .VPSidebarItem.is-active > .item > a.link {
+  background-color: color-mix(in srgb, var(--vp-c-brand-1) 17%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--vp-c-brand-1) 20%, transparent);
+}
+@media (min-width: 768px) {
+  .VPNavBar .VPNavBarMenu { order: -1; margin-left: 20px; }
+  .VPNavBar .VPNavBarSearch { justify-content: flex-end; padding-left: 12px; }
+}
 .landing { max-width: 1232px; margin: auto; padding: 0 40px; }
 .hero { display: grid; grid-template-columns: 43fr 57fr; gap: 4%; align-items: center; padding: 84px 0 76px; }
 .intro h1 { font-size: clamp(38px,3.8vw,56px); font-weight: 760; line-height: 1.28; letter-spacing: -.045em; }
