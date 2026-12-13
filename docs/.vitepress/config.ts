@@ -1,10 +1,81 @@
-import { defineConfig } from 'vitepress'
+import { defineConfig, type DefaultTheme } from 'vitepress'
 import { fileURLToPath } from 'node:url'
 
 const base = '/my-vueflow/'
 const repo = 'https://github.com/2551978946hm/my-vueflow'
-function links(section: string, pages: Record<string, string>) {
-  return Object.entries(pages).map(([slug, text]) => ({ text, link: '/' + section + '/' + slug }))
+
+interface Section {
+  text: string
+  link: string
+  title: string
+  index: string
+  pages: Record<string, string>
+}
+
+const sections: Section[] = [
+  {
+    text: '指南', link: '/guide/', title: '使用指南', index: '项目介绍',
+    pages: {
+      'quick-start': '快速开始',
+      concepts: '核心概念',
+      nodes: '节点与连接点',
+      edges: '连线与标签',
+      canvas: '画布与视图',
+      interaction: '交互与权限',
+      advanced: '进阶用法',
+    },
+  },
+  {
+    text: '示例', link: '/examples/', title: '交互示例', index: '全部示例',
+    pages: {
+      basic: '基础流程图',
+      'custom-node': '自定义节点',
+      handles: '自定义连接点',
+      'custom-edge': '自定义连线',
+      labels: '连线标签',
+      bounds: '节点边界',
+      viewport: '视图控制',
+      panels: '画布组件',
+      selection: '选择与框选',
+      readonly: '只读模式',
+      hooks: '前置钩子',
+      methods: '编程式 API',
+      theme: '主题定制',
+    },
+  },
+  {
+    text: 'API', link: '/api', title: 'API 参考', index: '接口索引',
+    pages: {
+      flow: 'MyVueFlow',
+      handle: 'Handle',
+      'base-edge': 'BaseEdge',
+      background: 'Background',
+      minimap: 'MiniMap',
+      controls: 'Controls',
+      panel: 'Panel',
+      events: '事件与钩子',
+      methods: '实例方法',
+      types: 'TypeScript',
+      styles: 'CSS 变量',
+    },
+  },
+]
+
+const nav: DefaultTheme.NavItem[] = []
+const sidebar: DefaultTheme.SidebarMulti = {}
+
+for (const { text, link, title, index, pages } of sections) {
+  const root = link.replace(/\/$/, '')
+  const directory = root + '/'
+  nav.push({ text, link, activeMatch: `^${root}(?:/|$)` })
+
+  const items = [
+    { text: index, link },
+    ...Object.entries(pages).map(([slug, text]) => ({ text, link: directory + slug })),
+  ]
+  // * VitePress 按源文件路径匹配侧栏，独立索引（如 api.md）与同名目录共用章节。
+  sidebar[directory] = [{ text: title, items }]
+  if (link !== directory) sidebar[link + '.md'] = sidebar[directory]
 }
 
 export default defineConfig({
@@ -24,16 +95,10 @@ export default defineConfig({
   themeConfig: {
     logo: '/flow.svg',
     nav: [
-      { text: '指南', link: '/guide/' },
-      { text: '示例', link: '/examples/' },
-      { text: 'API', link: '/api' },
+      ...nav,
       { text: '在线体验', link: '/demo/index.html', target: '_blank' },
     ],
-    sidebar: [
-      { text: '使用指南', items: links('guide', { '': '项目介绍', 'quick-start': '快速开始', concepts: '核心概念', nodes: '节点与连接点', edges: '连线与标签', canvas: '画布与视图', interaction: '交互与权限', advanced: '进阶用法' }) },
-      { text: '交互示例', items: links('examples', { '': '全部示例', basic: '基础流程图', 'custom-node': '自定义节点', handles: '自定义连接点', 'custom-edge': '自定义连线', labels: '连线标签', bounds: '节点边界', viewport: '视图控制', panels: '画布组件', selection: '选择与框选', readonly: '只读模式', hooks: '前置钩子', methods: '编程式 API', theme: '主题定制' }) },
-      { text: 'API 参考', items: [{ text: '接口索引', link: '/api' }, ...links('api', { flow: 'MyVueFlow', handle: 'Handle', 'base-edge': 'BaseEdge', background: 'Background', minimap: 'MiniMap', controls: 'Controls', panel: 'Panel', events: '事件与钩子', methods: '实例方法', types: 'TypeScript', styles: 'CSS 变量' })] },
-    ],
+    sidebar,
     socialLinks: [{ icon: 'github', link: repo }],
     search: { provider: 'local', options: { locales: { root: { translations: {
       button: { buttonText: '搜索文档', buttonAriaLabel: '搜索文档' },
