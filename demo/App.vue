@@ -3,7 +3,7 @@ import ApprovalEdge from './ApprovalEdge.vue'
 import ReviewNode from './ReviewNode.vue'
 import TaskNode from './TaskNode.vue'
 import { nextTick, ref } from 'vue'
-import { MyVueFlow, Background, MiniMap, Controls } from '../src'
+import { MyVueFlow, Background, MiniMap, Controls, Panel } from '../src'
 import { ElButton, ElCard, ElDescriptions, ElDescriptionsItem, ElMessageBox, ElSwitch, ElText } from 'element-plus'
 
 import type { FlowNode, FlowEdge, NodeDrag, NodePress, Point, FlowSelection, MyVueFlowInstance } from '../src'
@@ -38,6 +38,7 @@ function reportCanvas({ x, y }: Point) {
   lastEvent.value = `点击画布 · (${Math.round(x)}, ${Math.round(y)})`
 }
 const zoomAtPointer = ref(true)
+const panels = ref({ top: true, left: false, right: false, bottom: false })
 const freeDrag = ref(true)
 const readOnly = ref(false)
 const confirmDeletion = ref(false)
@@ -129,6 +130,29 @@ async function editLabel(item: FlowNode | FlowEdge) {
         <Background variant="dots" :gap="16" :size="1" color="#dcdfe6" />
         <MiniMap position="bottom-right" />
         <Controls position="bottom-left" />
+        <Panel position="top" v-model:visible="panels.top">
+          {{ nodes.length }} 个节点 · {{ edges.length }} 条连线
+        </Panel>
+        <Panel
+          position="left" v-model:visible="panels.left"
+          content-class="node-list" :content-style="{ width: '148px' }"
+        >
+          <strong>节点列表 · {{ nodes.length }}</strong>
+          <div v-for="node in nodes" :key="node.id">{{ node.label || node.id }}</div>
+          <template #toggle="{ visible, toggle }">
+            <button class="list-toggle" type="button" :aria-expanded="visible" @click="toggle">
+              {{ visible ? '收起' : '节点' }}
+            </button>
+          </template>
+        </Panel>
+        <Panel position="right" v-model:visible="panels.right">
+          <strong>当前选择</strong>
+          <div>{{ selection.nodes.length }} 个节点</div>
+          <div>{{ selection.edges.length }} 条连线</div>
+        </Panel>
+        <Panel position="bottom" v-model:visible="panels.bottom">
+          最近操作 · {{ lastEvent }}
+        </Panel>
         <template #toolbar="{ busy, canDelete, deleteSelection }">
           <div class="toolbar">
             <div class="controls">

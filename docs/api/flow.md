@@ -42,7 +42,7 @@
 ```vue
 <script setup>
 import { ref } from 'vue'
-import { MyVueFlow, Background, MiniMap, Controls } from 'my-vueflow'
+import { MyVueFlow, Background, MiniMap, Controls, Panel } from 'my-vueflow'
 import 'my-vueflow/style.css'
 
 const nodes = ref([
@@ -57,6 +57,7 @@ const edges = ref([{ source: 'a', target: 'b' }])
     <Background variant="dots" :gap="16" :size="1" color="#dcdfe6" />
     <MiniMap position="bottom-right" />
     <Controls position="bottom-left" />
+    <Panel position="top">{{ nodes.length }} 个节点</Panel>
   </MyVueFlow>
 </template>
 ```
@@ -65,6 +66,7 @@ const edges = ref([{ source: 'a', target: 'b' }])
 | --- | --- |
 | `Background` | `variant` 可选 `dots`（默认点阵）、`lines`（网格）或 `cross`（十字）。`gap` 默认为 16，`size` 为点半径或线宽，默认为 1，`color` 默认取自 `--mvf-grid-color`。背景随视图平移和缩放，不启用网格吸附 |
 | `MiniMap` | 默认位于右下角，显示节点、选中状态和当前视野。仅作预览，不拦截画布指针事件 |
+| [Panel](./panel.md) | 在上、下、左、右放置可折叠的自定义面板，支持独立控制显隐 |
 | `Controls` | 默认位于左下角，显示缩放比例，提供缩小、放大、适应视图和重置视图。自动遵守缩放范围和忙碌状态 |
 
 `MiniMap` 与 `Controls` 的 `position` 支持 `top-left`、`top-right`、`bottom-left`、`bottom-right`。同时使用时建议放在不同角落。

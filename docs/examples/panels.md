@@ -1,6 +1,6 @@
 # 画布组件
 
-分别切换网格、小地图和视图控件，拖动画布观察小地图中的可见区域。
+点击顶部的自定义按钮收起标题，点击左右箭头展开统计面板。底部面板由画布上方的复选框控制。
 
 <script setup>
 import DemoBlock from '../components/DemoBlock.vue'
@@ -17,4 +17,4 @@ import Example from './demos/panels/App.vue'
 
 </DemoBlock>
 
-[查看相关说明](../guide/canvas.md)
+[Panel API](../api/panel.md) · [查看相关说明](../guide/canvas.md)

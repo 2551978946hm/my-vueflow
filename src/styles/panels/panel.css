@@ -1,0 +1,58 @@
+.mvf-panel {
+  @apply absolute z-3 flex items-center cursor-default text-ink;
+  max-width: 100%;
+  max-height: 100%;
+  font-size: 13px;
+  line-height: 1.5;
+}
+.mvf-panel--top,
+.mvf-panel--bottom {
+  left: 50%;
+  transform: translateX(-50%);
+  width: max-content;
+}
+.mvf-panel--left,
+.mvf-panel--right {
+  top: 50%;
+  transform: translateY(-50%);
+  height: max-content;
+}
+.mvf-panel--top { top: 0; flex-direction: column; }
+.mvf-panel--bottom { bottom: 0; flex-direction: column-reverse; }
+.mvf-panel--left { left: 0; }
+.mvf-panel--right { right: 0; flex-direction: row-reverse; }
+.mvf-panel__content, .mvf-panel__toggle {
+  @apply flow-surface rounded-node;
+  box-sizing: border-box;
+  box-shadow: 0 2px 8px #0f172a0d;
+}
+.mvf-panel__content {
+  min-width: 0;
+  min-height: 0;
+  max-width: 100%;
+  max-height: 100%;
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: 10px 14px;
+}
+.mvf-panel__toggle {
+  @apply grid shrink-0 cursor-pointer place-items-center text-inherit;
+  width: 34px;
+  height: 24px;
+  padding: 0;
+}
+.mvf-panel__toggle--side {
+  width: 24px;
+  height: 34px;
+}
+.mvf-panel__toggle:hover, .mvf-panel__toggle:focus-visible { @apply text-accent; }
+.mvf-panel__toggle:focus-visible { outline: 2px solid currentColor; outline-offset: -2px; }
+.mvf-panel__icon {
+  width: 16px;
+  height: 16px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.75;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}

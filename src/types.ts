@@ -1,4 +1,4 @@
-import type { Component, VNode } from 'vue'
+import type { Component, StyleValue, VNode } from 'vue'
 
 export interface Point {
   x: number
@@ -180,6 +180,27 @@ export interface ToolbarProps extends Pick<MyVueFlowInstance, 'fitView' | 'reset
   busy: boolean
   canDelete: boolean
   deleteSelection(): boolean | undefined | Promise<boolean | undefined>
+}
+
+export type PanelSide = 'top' | 'bottom' | 'left' | 'right'
+
+export interface PanelProps {
+  position?: PanelSide
+  visible?: boolean
+  showToggle?: boolean
+  contentClass?: string | Record<string, boolean> | (string | Record<string, boolean>)[]
+  contentStyle?: StyleValue
+}
+
+export interface PanelToggleProps {
+  position: PanelSide
+  visible: boolean
+  toggle(): void
+}
+
+export type PanelSlots = {
+  default?: () => VNode[]
+  toggle?: (props: PanelToggleProps) => VNode[]
 }
 
 export type PanelPosition = 'top-left' | 'top-right' | 'bottom-left' | 'bottom-right'

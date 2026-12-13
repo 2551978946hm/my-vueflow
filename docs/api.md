@@ -11,6 +11,7 @@
 | [Handle](./api/handle.md) | 在自定义节点中声明端口 |
 | [Background](./api/background.md) | 绘制点阵、线条或十字网格 |
 | [MiniMap](./api/minimap.md) | 显示节点分布和视野范围 |
+| [Panel](./api/panel.md) | 在画布四边放置可折叠的自定义内容 |
 | [Controls](./api/controls.md) | 缩放、居中和重置视图 |
 
 ## 交互与扩展
