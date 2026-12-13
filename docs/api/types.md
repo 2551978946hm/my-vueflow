@@ -5,7 +5,7 @@
 | 用途 | 导出类型 |
 | --- | --- |
 | 坐标与视图 | `Point`、`Rect`、`Viewport`、`FitViewOptions`、`NodeBounds` |
-| 节点与连线 | `FlowNode`、`NodeProps`、`FlowEdge`、`Connection`、`EdgeKey`、`NodePatch`、`EdgePatch` |
+| 节点与连线 | `FlowNode`、`NodeProps`、`FlowEdge`、`EdgeProps`、`EdgeEndpoint`、`BaseEdgeProps`、`Connection`、`EdgeKey`、`NodePatch`、`EdgePatch` |
 | 交互 | `NodePress`、`NodeDrag`、`FlowSelection`、`BeforeHook` |
 | 组件 | `FlowOptions`、`MyVueFlowProps`、`MyVueFlowInstance`、`MyVueFlowEvents`、`MyVueFlowSlots`、`MyVueFlowListeners`、`ToolbarProps` |
 | 端口与面板 | `HandleProps`、`HandleType`、`HandlePosition`、`PanelPosition`、`BackgroundVariant`、`BackgroundProps`、`MiniMapProps`、`ControlsProps` |

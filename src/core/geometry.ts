@@ -1,8 +1,8 @@
-import type { HandleProps, HandlePosition, HandleType, Point, Rect } from '../types.js'
+import type { EdgeEndpoint, HandleProps, HandlePosition, HandleType, Point, Rect } from '../types.js'
 
 type HandleConfig = Omit<HandleProps, 'id'> & { id?: string }
 interface Anchor extends Point { dx: number; dy: number }
-export interface Port extends Anchor { type: HandleType; id?: string }
+export type Port = EdgeEndpoint
 
 export const nodeWidth = 98
 export const nodeHeight = 52

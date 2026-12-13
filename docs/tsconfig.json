@@ -1,4 +1,7 @@
 {
   "extends": "../tsconfig.json",
+  "compilerOptions": {
+    "paths": { "my-vueflow": ["../dist/index.d.ts"] }
+  },
   "include": ["components/**/*.vue", "examples/**/*.vue", ".vitepress/config.ts", ".vitepress/theme/**/*.ts"]
 }

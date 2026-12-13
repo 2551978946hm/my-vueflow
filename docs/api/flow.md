@@ -23,6 +23,7 @@
 | --- | --- | --- |
 | `nodes`、`edges` | `FlowNode[]`、`FlowEdge[]` | 必填 |
 | `nodeTypes` | `Record<string, Component>` | 空对象 |
+| [`edgeTypes`](./base-edge.md) | `Record<string, Component>` | 未设置，使用内置渲染 |
 | `nodeBounds` | `NodeBounds` | `viewport` |
 | `placingNode`、`fitView`、`readOnly` | boolean | false |
 | `nodesDraggable`、`nodesConnectable`、`elementsSelectable`、`zoomAtPointer` | boolean | true |

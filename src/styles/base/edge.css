@@ -6,7 +6,19 @@
 .mvf__edge, .mvf__preview { @apply stroke-current stroke-2; }
 .mvf__edge-path, .mvf__preview { @apply fill-none; }
 .mvf__edge--selected { @apply stroke-[2.5]; }
-.mvf__edge-hit, .mvf__edge-label { cursor: var(--mvf-edge-cursor); }
+.mvf__edge {
+  fill: none;
+  pointer-events: visiblePainted;
+}
+.mvf__edge-text {
+  fill: currentColor;
+  stroke: var(--mvf-background);
+  stroke-width: 5px;
+  paint-order: stroke;
+  font-size: 12px;
+  user-select: none;
+}
+.mvf__edge, .mvf__edge-label { cursor: var(--mvf-edge-cursor); }
 .mvf__edge-hit {
   @apply fill-none stroke-transparent stroke-[14];
   vector-effect: non-scaling-stroke;

@@ -7,6 +7,7 @@
 | 名称 | 何时使用 |
 | --- | --- |
 | [MyVueFlow](./api/flow.md) | 绑定节点和连线，配置交互与视图 |
+| [BaseEdge](./api/base-edge.md) | 为自定义连线绘制路径、点击区域和标签 |
 | [Handle](./api/handle.md) | 在自定义节点中声明端口 |
 | [Background](./api/background.md) | 绘制点阵、线条或十字网格 |
 | [MiniMap](./api/minimap.md) | 显示节点分布和视野范围 |
