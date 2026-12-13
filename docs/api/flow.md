@@ -24,7 +24,7 @@
 | `nodes`、`edges` | `FlowNode[]`、`FlowEdge[]` | 必填 |
 | `nodeTypes` | `Record<string, Component>` | 空对象 |
 | [`edgeTypes`](./base-edge.md) | `Record<string, Component>` | 未设置，使用内置渲染 |
-| `nodeBounds` | `NodeBounds` | `viewport` |
+| `nodeBounds` | `NodeBounds` | `unbounded` |
 | `placingNode`、`fitView`、`readOnly` | boolean | false |
 | `nodesDraggable`、`nodesConnectable`、`elementsSelectable`、`zoomAtPointer` | boolean | true |
 | `minZoom`、`maxZoom` | number | 0.5、2 |
@@ -131,8 +131,8 @@ const edges = ref([])
 
 | 取值 | 行为 |
 | --- | --- |
-| `"viewport"`（默认） | 节点外框限制在当前可见区域内，边界随画布平移和缩放变化 |
-| `"unbounded"` | 允许节点拖出视口，可平移画布或点击「适应视图」找回节点 |
+| `"viewport"` | 节点外框限制在当前可见区域内，边界随画布平移和缩放变化 |
+| `"unbounded"`（默认） | 允许拖出视口。拖动时指针靠近或越过边缘，视图自动平移，移回内部或松手即停止 |
 | `{ x, y, width, height }` | 限制在画布坐标系的固定矩形内。左上角可为负坐标，宽高需为正数 |
 
 ```vue
@@ -145,7 +145,7 @@ const edges = ref([])
 
 ## 缩放与适应视图
 
-`fit-view` 默认关闭。开启后，画布在首次获得有效尺寸和节点数据时自动适应一次。后续拖动、增删节点或调整窗口大小时保留当前视图。可用工具栏按钮或组件引用再次调用。
+`fit-view` 默认关闭。开启后，画布在首次获得有效尺寸和节点数据时自动适应一次。后续拖动、增删节点或调整窗口大小时不会再次自动适应。可用工具栏按钮或组件引用再次调用。
 
 ```vue
 <script setup>

@@ -1,13 +1,20 @@
-import { computed, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import type { FlowNode, NodeDrag, NodePress, Point } from '../types.js'
 import { constrainDrag } from '../core/geometry.js'
 import type { FlowState } from './useFlowState.js'
 import type { Selection } from './useSelection.js'
 
+function edgeSpeed(position: number, size: number) {
+  const margin = Math.min(40, size / 2)
+  const distance = Math.min(position, size - position)
+  if (distance >= margin) return 0
+  return (position < margin ? 1 : -1) * 600 * (1 - Math.max(0, distance) / margin)
+}
+
 export function useNodeDrag(state: FlowState, selection: Selection) {
   const {
     props, nodes, canvas, emit, activePointer, canStart, canDrag, suppressClick,
-    zoom, visibleArea, pending, check, cancelPending,
+    pan, zoom, visibleArea, pending, check, cancelPending,
   } = state
   const { selectedNodes, requestSelection, toggleNode } = selection
 
@@ -16,6 +23,18 @@ export function useNodeDrag(state: FlowState, selection: Selection) {
   let lastDrag: NodeDrag | null = null
   let queuedMove: PointerEvent | null = null
 
+  let speed = { x: 0, y: 0 }
+  let initialPan = pan.value
+  let frame: number | undefined
+  let lastTime: number | undefined
+
+  function stopPan() {
+    if (frame !== undefined) cancelAnimationFrame(frame)
+    frame = lastTime = undefined
+  }
+
+  onBeforeUnmount(stopPan)
+  watch(() => props.nodeBounds, stopPan)
   watch([canDrag, () => props.elementsSelectable], ([draggable, selectable], [, wasSelectable]) => {
     if (!draggable || (!selectable && wasSelectable)) cancelDrag()
   })
@@ -28,6 +47,7 @@ export function useNodeDrag(state: FlowState, selection: Selection) {
       toggleNode(node.id)
       return
     }
+    initialPan = { ...pan.value }
     press.value = {
       nodeId: node.id,
       pointerStart: { x: event.clientX, y: event.clientY },
@@ -80,10 +100,26 @@ export function useNodeDrag(state: FlowState, selection: Selection) {
       return
     }
     const { pointerStart } = press.value
-    const x = (event.clientX - pointerStart.x) / zoom.value
-    const y = (event.clientY - pointerStart.y) / zoom.value
+    let x = event.clientX - pointerStart.x
+    let y = event.clientY - pointerStart.y
     if (x || y) suppressClick.value = true
-    const { dx, dy } = constrainDrag(x, y, dragRects(), dragBounds.value)
+    if (props.nodeBounds === 'unbounded' && canvas.value) {
+      const { left, top, width, height } = canvas.value.getBoundingClientRect()
+      if (width > 0 && height > 0) {
+        const px = event.clientX - left
+        const py = event.clientY - top
+        // * 指针离开画布后，抓取点停在边缘，由视口平移继续拖动。
+        x = left + Math.max(0, Math.min(width, px)) - pointerStart.x
+        y = top + Math.max(0, Math.min(height, py)) - pointerStart.y
+        if (lastDrag) autoPan(node, edgeSpeed(px, width), edgeSpeed(py, height))
+      }
+    }
+    // * 松手前始终按同一拖动起点计算，抵消视口累计平移。
+    const { dx, dy } = constrainDrag(
+      (x + initialPan.x - pan.value.x) / zoom.value,
+      (y + initialPan.y - pan.value.y) / zoom.value,
+      dragRects(), dragBounds.value,
+    )
     if (lastDrag) return applyDrag(node, dx, dy)
     if (!dx && !dy) return
     const group = { node, nodes: nodes.value.filter(item => dragGroup.has(item.id)) }
@@ -91,8 +127,21 @@ export function useNodeDrag(state: FlowState, selection: Selection) {
       if (!allowed || !canDrag.value) return cancelDrag()
       lastDrag = group
       emit('node-drag-start', group)
-      if (queuedMove && queuedMove !== event) moveNode(node, queuedMove)
-      else applyDrag(node, dx, dy)
+      if (queuedMove) moveNode(node, queuedMove)
+    })
+  }
+
+  function autoPan(node: FlowNode, x: number, y: number) {
+    if (!x && !y) return stopPan()
+    speed = { x, y }
+    if (frame !== undefined) return
+    frame = requestAnimationFrame(time => {
+      frame = undefined
+      if (!lastDrag || !queuedMove || !canDrag.value || props.nodeBounds !== 'unbounded') return
+      const seconds = lastTime === undefined ? 1 / 60 : Math.min(32, time - lastTime) / 1000
+      lastTime = time
+      pan.value = { x: pan.value.x + speed.x * seconds, y: pan.value.y + speed.y * seconds }
+      moveNode(node, queuedMove)
     })
   }
 
@@ -117,6 +166,7 @@ export function useNodeDrag(state: FlowState, selection: Selection) {
   }
 
   function cancelDrag() {
+    stopPan()
     activePointer.value = null
     queuedMove = null
     lastDrag = null

@@ -129,8 +129,8 @@ function dragFixture(t: TestContext, options: Options = {}) {
   return { props, flow, select, drag, root, item, event, toolbar }
 }
 
-test('viewport is the default and unbounded drag works at half zoom', async t => {
-  const { props, drag } = dragFixture(t, { maxZoom: 0.5 })
+test('switching drag bounds works at half zoom', async t => {
+  const { props, drag } = dragFixture(t, { maxZoom: 0.5, nodeBounds: 'viewport' })
   await nextTick()
   assert.deepEqual(await drag(500, -200), [[702, 0], [140, 90]])
   props.nodeBounds = 'unbounded'
@@ -140,6 +140,51 @@ test('viewport is the default and unbounded drag works at half zoom', async t =>
   await nextTick()
   assert.deepEqual(await drag(-10, 10), [[-298, 800], [140, 90]])
   assert.deepEqual(await drag(20, -20), [[-258, 760], [140, 90]])
+})
+
+test('default drag pans continuously at corners and compensates the selection at half zoom', async t => {
+  let frame: FrameRequestCallback | undefined
+  browserMocks.requestAnimationFrame = (callback: FrameRequestCallback) => {
+    frame = callback
+    return 1
+  }
+  browserMocks.cancelAnimationFrame = () => { frame = undefined }
+  t.after(() => { delete browserMocks.requestAnimationFrame; delete browserMocks.cancelAnimationFrame })
+  const { root, props, item, event, select, flow } = dragFixture(t, { maxZoom: 0.5 })
+  tree(root).find(el => el.tag === 'section')!.getBoundingClientRect = () => ({
+    left: 100, top: 50, width: 400, height: 300,
+  })
+  await nextTick()
+  select(0)
+  select(1)
+  const node = item(0)
+  node.props.onPointerdown({ ...event, currentTarget: node, clientX: 120, clientY: 70 })
+  const move = (clientX: number, clientY: number) => node.props.onPointermove({ ...event, clientX, clientY })
+  move(490, 60)
+  frame!(100)
+  await nextTick()
+  const first = flow.getViewport()
+  frame!(116)
+  await nextTick()
+  const { x, y } = flow.getViewport()
+  assert.ok(x < first.x && y > first.y)
+  const [a, b] = props.nodes
+  assert.ok(Math.abs(a.x * 0.5 + x - 375) < 1e-8)
+  assert.ok(Math.abs(a.y * 0.5 + y) < 1e-8)
+  assert.ok(Math.abs(b.x - a.x - 130) < 1e-8)
+  assert.ok(Math.abs(b.y - a.y - 70) < 1e-8)
+  move(300, 200)
+  assert.equal(frame, undefined)
+  move(540, 200)
+  assert.ok(frame)
+  node.props.onPointerup({ ...event, type: 'pointerup' })
+  assert.equal(frame, undefined)
+  props.nodeBounds = 'viewport'
+  await nextTick()
+  node.props.onPointerdown({ ...event, currentTarget: node })
+  move(540, 200)
+  assert.equal(frame, undefined)
+  node.props.onPointercancel(event)
 })
 
 test('custom world bounds constrain the whole selection after fitting', async t => {

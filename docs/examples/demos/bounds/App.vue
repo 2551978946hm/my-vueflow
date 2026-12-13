@@ -7,7 +7,7 @@ const nodes = ref<FlowNode[]>([
   { id: 'b', type: 'end', x: 240, y: 0 },
 ])
 const edges = ref<FlowEdge[]>([{ source: 'a', target: 'b' }])
-const free = ref(false)
+const free = ref(true)
 </script>
 
 <template>

@@ -1,6 +1,6 @@
 # 节点边界
 
-切换为无限制后将节点拖出画布，再点左下角的适应视图按钮找回节点。
+将节点拖到画布边缘并停留，观察视图持续平移。取消勾选「允许拖出视口」后再试，节点会停在视口内。
 
 <script setup>
 import DemoBlock from '../components/DemoBlock.vue'
