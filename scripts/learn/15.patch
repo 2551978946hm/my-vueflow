@@ -1,0 +1,291 @@
+## 15.1
+--- App.vue
++++ App.vue
+@@ -24,5 +24,7 @@
+     <input v-model="title" aria-label="流程名称" />
+     <strong>{{ title }}</strong>
+-    <Flow @report="log" v-model:nodes="nodes" v-model:edges="edges" />
++    <Flow @report="log" v-model:nodes="nodes" v-model:edges="edges">
++      <template #toolbar="{ zoom }">主图 {{ Math.round(zoom * 100) }}%</template>
++    </Flow>
+     <div aria-live="polite">{{ events.join(' ｜ ') }}</div>
+     <button @click="second = !second">{{ second ? '卸载副图' : '挂载副图' }}</button>
+--- Flow.vue
++++ Flow.vue
+@@ -238,4 +238,5 @@
+ <template>
+   <header>
++    <slot name="toolbar" :zoom="zoom" />
+     <button @click="guides = !guides">辅助线</button>
+     <output>{{ status }}</output>
+## 15.2
+--- App.vue
++++ App.vue
+@@ -17,4 +17,6 @@
+ const otherNodes = ref(nodes.value.map(n => ({ ...n })))
+ const otherEdges = ref(edges.value.map(e => ({ ...e })))
++import type { FlowApi } from './api'
++const graph = ref<FlowApi>()
+ const title = ref('请假审批')
+ </script>
+@@ -24,5 +26,5 @@
+     <input v-model="title" aria-label="流程名称" />
+     <strong>{{ title }}</strong>
+-    <Flow @report="log" v-model:nodes="nodes" v-model:edges="edges">
++    <Flow ref="graph" @report="log" v-model:nodes="nodes" v-model:edges="edges">
+       <template #toolbar="{ zoom }">主图 {{ Math.round(zoom * 100) }}%</template>
+     </Flow>
+@@ -30,4 +32,5 @@
+     <button @click="second = !second">{{ second ? '卸载副图' : '挂载副图' }}</button>
+     <Flow v-if="second" v-model:nodes="otherNodes" v-model:edges="otherEdges" />
++    <button @click="log('读取', JSON.stringify(graph?.getNodes().map(n => n.id)))">读取主图</button>
+     <small>{{ nodes.length }} 个节点 · {{ edges.length }} 条边</small>
+   </div>
+--- Flow.vue
++++ Flow.vue
+@@ -234,4 +234,9 @@
+   useHooks(nodes, edges, state, emit)
+ const { choose } = useSelection(state, beforeSelect, emit)
++import type { FlowApi } from './api'
++defineExpose({
++  getNodes: () => nodes.value.map(n => ({ ...n })),
++  getEdges: () => edges.value.map(e => ({ ...e })),
++} satisfies FlowApi)
+ </script>
+
+--- api.ts
++++ api.ts
+@@ -0,0 +1,5 @@
++import type { FlowNode, FlowEdge } from './types'
++export interface FlowApi {
++  getNodes(): FlowNode[]
++  getEdges(): FlowEdge[]
++}
+## 15.3
+--- App.vue
++++ App.vue
+@@ -33,4 +33,8 @@
+     <Flow v-if="second" v-model:nodes="otherNodes" v-model:edges="otherEdges" />
+     <button @click="log('读取', JSON.stringify(graph?.getNodes().map(n => n.id)))">读取主图</button>
++    <button @click="graph?.addNode({ id: 'd', x: 180, y: 225, label: '通知' })">加通知</button>
++    <button @click="graph?.updateNode('d', '已通知')">改名</button>
++    <button @click="graph?.addEdge({ id: 'cd', source: 'c', target: 'd' })">连到通知</button>
++    <button @click="graph?.removeNode('d')">删通知</button>
+     <small>{{ nodes.length }} 个节点 · {{ edges.length }} 条边</small>
+   </div>
+--- Flow.vue
++++ Flow.vue
+@@ -235,5 +235,30 @@
+ const { choose } = useSelection(state, beforeSelect, emit)
+ import type { FlowApi } from './api'
++async function addNode(node: FlowNode) {
++  if (locked.value || byId.value.has(node.id)) return false
++  nodes.value = [...nodes.value, { ...node }]
++  return true
++}
++async function updateNode(id: string, label: string) {
++  if (locked.value || !byId.value.has(id)) return false
++  nodes.value = nodes.value.map(n => n.id === id ? { ...n, label } : n)
++  return true
++}
++async function addEdge(edge: FlowEdge) {
++  if (locked.value || pending.value || !await check(() => beforeConnect(edge))) return false
++  if (!byId.value.has(edge.target) || !ports.value.has(edge.source + ':' + (edge.sourceHandle ?? 'out')) ||
++      (edge.targetHandle ?? 'in') !== 'in' || edges.value.some(e => e.id === edge.id || key(e) === key(edge))) return false
++  edges.value = [...edges.value, { ...edge }]
++  return true
++}
++async function removeNode(id: string) {
++  if (locked.value || pending.value || !byId.value.has(id)) return false
++  picked.value = [id]
++  links.value = []
++  await remove()
++  return !byId.value.has(id)
++}
+ defineExpose({
++  addNode, updateNode, addEdge, removeNode,
+   getNodes: () => nodes.value.map(n => ({ ...n })),
+   getEdges: () => edges.value.map(e => ({ ...e })),
+--- api.ts
++++ api.ts
+@@ -2,4 +2,8 @@
+ export interface FlowApi {
+   getNodes(): FlowNode[]
++  addNode(node: FlowNode): Promise<boolean>
++  updateNode(id: string, label: string): Promise<boolean>
++  addEdge(edge: FlowEdge): Promise<boolean>
++  removeNode(id: string): Promise<boolean>
+   getEdges(): FlowEdge[]
+ }
+## 15.4
+--- App.vue
++++ App.vue
+@@ -19,4 +19,11 @@
+ import type { FlowApi } from './api'
+ const graph = ref<FlowApi>()
++async function append() {
++  const api = graph.value
++  if (!api) return
++  const added = await api.addNode({ id: 'd', x: 180, y: 225, label: '通知' })
++  const joined = added && await api.addEdge({ id: 'cd', source: 'c', target: 'd' })
++  log('先加再连', String(added) + ' / ' + String(joined))
++}
+ const title = ref('请假审批')
+ </script>
+@@ -37,4 +44,5 @@
+     <button @click="graph?.addEdge({ id: 'cd', source: 'c', target: 'd' })">连到通知</button>
+     <button @click="graph?.removeNode('d')">删通知</button>
++    <button @click="append">先加再连</button>
+     <small>{{ nodes.length }} 个节点 · {{ edges.length }} 条边</small>
+   </div>
+## 15.5
+--- App.vue
++++ App.vue
+@@ -34,5 +34,9 @@
+     <strong>{{ title }}</strong>
+     <Flow ref="graph" @report="log" v-model:nodes="nodes" v-model:edges="edges">
+-      <template #toolbar="{ zoom }">主图 {{ Math.round(zoom * 100) }}%</template>
++      <template #toolbar="{ zoom }">主图 {{ Math.round(zoom * 100) }}%
++        <button @click="graph?.zoomTo(1.5)">150%</button>
++        <button @click="graph?.fit()">全览</button>
++        <button @click="graph?.reset()">还原</button>
++      </template>
+     </Flow>
+     <div aria-live="polite">{{ events.join(' ｜ ') }}</div>
+--- Flow.vue
++++ Flow.vue
+@@ -259,5 +259,9 @@
+   return !byId.value.has(id)
+ }
++function zoomTo(value: number) {
++  if (Number.isFinite(value)) zoom.value = Math.max(0.5, Math.min(2, value))
++}
+ defineExpose({
++  fit, reset, zoomTo,
+   addNode, updateNode, addEdge, removeNode,
+   getNodes: () => nodes.value.map(n => ({ ...n })),
+--- api.ts
++++ api.ts
+@@ -6,4 +6,7 @@
+   addEdge(edge: FlowEdge): Promise<boolean>
+   removeNode(id: string): Promise<boolean>
++  fit(): void
++  reset(): void
++  zoomTo(value: number): void
+   getEdges(): FlowEdge[]
+ }
+## 15.6
+--- App.vue
++++ App.vue
+@@ -1,7 +1,7 @@
+ <script setup lang="ts">
+-import Flow from './Flow.vue'
++import { MyVueFlow as Flow } from './index'
+ import { ref } from 'vue'
+
+-import type { FlowNode, FlowEdge } from './types'
++import type { FlowNode, FlowEdge } from './index'
+
+ const first: FlowNode = { id: 'a', label: '提交', x: 24, y: 40 }
+@@ -17,5 +17,5 @@
+ const otherNodes = ref(nodes.value.map(n => ({ ...n })))
+ const otherEdges = ref(edges.value.map(e => ({ ...e })))
+-import type { FlowApi } from './api'
++import type { FlowApi } from './index'
+ const graph = ref<FlowApi>()
+ async function append() {
+--- index.ts
++++ index.ts
+@@ -0,0 +1,4 @@
++export { default as MyVueFlow } from './Flow.vue'
++export { default as BaseEdge } from './BaseEdge.vue'
++export type { FlowApi } from './api'
++export type { FlowNode, FlowEdge, Point } from './types'
+## 15.7
+--- package.json
++++ package.json
+@@ -6,14 +6,22 @@
+     "dev": "vite",
+     "check": "vue-tsc --noEmit",
+-    "build": "vite build"
++    "build": "vite build && vue-tsc -p tsconfig.lib.json"
+   },
+-  "dependencies": {
+-    "vue": "^3.5.0"
+-  },
+   "devDependencies": {
+     "vite": "^8.0.0",
+     "@vitejs/plugin-vue": "^6.0.0",
+     "typescript": "~5.9.3",
+-    "vue-tsc": "^3.4.1"
++    "vue-tsc": "^3.4.1",
++    "vue": "^3.5.0"
++  },
++  "exports": {
++    ".": {
++      "types": "./dist/index.d.ts",
++      "import": "./dist/flow.js"
++    },
++    "./style.css": "./dist/style.css"
++  },
++  "peerDependencies": {
++    "vue": "^3.5.0"
+   }
+ }
+--- vite.config.ts
++++ vite.config.ts
+@@ -2,3 +2,9 @@
+ import vue from '@vitejs/plugin-vue'
+
+-export default defineConfig({ plugins: [vue()] })
++export default defineConfig({
++  plugins: [vue()],
++  build: {
++    lib: { entry: 'index.ts', formats: ['es'], fileName: 'flow', cssFileName: 'style' },
++    rollupOptions: { external: ['vue'] },
++  },
++})
+--- tsconfig.lib.json
++++ tsconfig.lib.json
+@@ -0,0 +1,6 @@
++{
++  "extends": "./tsconfig.json",
++  "compilerOptions": { "declaration": true, "emitDeclarationOnly": true, "outDir": "dist" },
++  "include": ["index.ts", "*.vue"],
++  "exclude": ["App.vue"]
++}
+## 15.8
+--- consumer.html
++++ consumer.html
+@@ -0,0 +1,22 @@
++<!doctype html>
++<meta charset="utf-8">
++<link rel="icon" href="data:,">
++<div id="app"></div>
++<script type="module">
++  import { createApp, h, ref } from 'vue'
++  import { MyVueFlow } from './dist/flow.js'
++  import './dist/style.css'
++  const nodes = ref([
++    { id: 'a', label: '提交', x: 24, y: 40 },
++    { id: 'b', label: '审批', type: 'approval', reviewer: '林老师', x: 176, y: 112 },
++    { id: 'c', label: '归档', x: 44, y: 208 }
++  ])
++  const edges = ref([{ id: 'ab', source: 'a', target: 'b' }, { id: 'bc', source: 'b', target: 'c' }])
++  createApp({
++    render: () => h(MyVueFlow, {
++      nodes: nodes.value, edges: edges.value,
++      'onUpdate:nodes': value => nodes.value = value,
++      'onUpdate:edges': value => edges.value = value,
++    })
++  }).mount('#app')
++</script>
+## 15.9
+--- App.vue
++++ App.vue
+@@ -49,4 +49,5 @@
+     <button @click="graph?.removeNode('d')">删通知</button>
+     <button @click="append">先加再连</button>
++    <button @click="log('边', JSON.stringify(graph?.getEdges().map(e => e.id)))">核对边</button>
+     <small>{{ nodes.length }} 个节点 · {{ edges.length }} 条边</small>
+   </div>

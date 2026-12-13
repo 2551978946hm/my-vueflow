@@ -2,7 +2,7 @@ import { readFileSync, writeFileSync, mkdirSync, readdirSync, rmSync } from 'nod
 import { applyPatch, parsePatch } from 'diff'
 import { strToU8, zipSync } from 'fflate'
 
-// * 教程里的差异块是唯一来源，逐节重放让旧示例不受后续功能影响。
+// * 正文只摘录关键代码，完整示例按章节补丁依次生成。
 const root = 'docs/learn'
 const output = root + '/generated'
 const downloads = 'docs/public/learn'
@@ -13,18 +13,21 @@ mkdirSync(downloads, { recursive: true })
 let count = 0
 for (const name of chapters) {
   const markdown = readFileSync(root + '/' + name, 'utf8')
-  const steps = [...markdown.matchAll(/^```diff\n([\s\S]*?)^```$/gm)]
   const chapter = name.slice(0, 2)
+  const patches = readFileSync('scripts/learn/' + chapter + '.patch', 'utf8')
+  const steps = patches.split(/^## \d+\.\d+\r?\n/m).slice(1)
   const previews = markdown.match(/^<Lesson /gm) ?? []
   const headings = markdown.match(/^## \d+\.\d+/gm) ?? []
-  if (!steps.length || steps.length !== headings.length || previews.length !== steps.length + 1) {
+  const labels = patches.match(/^## \d+\.\d+/gm) ?? []
+  if (!steps.length || steps.length !== headings.length || labels.some((label, i) => label !== headings[i])
+    || previews.length !== steps.length + 1) {
     throw Error(name + ' 的步骤、代码和演示数量不一致')
   }
   count += steps.length
-  for (const [index, match] of steps.entries()) {
+  for (const [index, patchText] of steps.entries()) {
     const id = chapter + '-' + (index + 1)
-    // * Markdown 不保留空行的前导空格，解析前还原统一差异格式的上下文标记。
-    for (const patch of parsePatch(match[1].replace(/^$(?=\n)/gm, ' '))) {
+    // * 补丁中省略了空行的前导空格，解析前还原统一差异格式的上下文标记。
+    for (const patch of parsePatch(patchText.replace(/^$(?=\n)/gm, ' '))) {
       const file = patch.newFileName
       if (!/^[\w.-]+\.\w+$/.test(file)) throw Error(id + ': ' + file)
       const next = applyPatch(files.get(file) ?? '', patch)

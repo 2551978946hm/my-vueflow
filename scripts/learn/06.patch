@@ -1,0 +1,172 @@
+## 6.1
+--- Flow.vue
++++ Flow.vue
+@@ -5,17 +5,11 @@
+ const guides = ref(true)
+ import DefaultNode from './DefaultNode.vue'
+-function rename() {
+-  nodes.value = nodes.value.map(n => n.id === 'a'
+-    ? { ...n, label: n.label === '提交' ? '申请' : '提交', x: n.x === 24 ? 60 : 24 }
+-    : n)
+-}
+ const edges = defineModel<FlowEdge[]>('edges', { required: true })
+ const byId = computed(() => new Map(nodes.value.map(n => [n.id, n])))
+ import { port, path } from './geometry'
+-const hide = ref(false)
+ const lines = computed(() => edges.value.flatMap(edge => {
+   const a = byId.value.get(edge.source)
+   const b = byId.value.get(edge.target)
+-  if (!a || !b || hide.value) return []
++  if (!a || !b) return []
+   return [{ edge, start: port(a, true), end: port(b, false) }]
+ }))
+@@ -48,20 +42,17 @@
+ const board = ref<HTMLElement>()
+ const bounded = ref(true)
++const pan = ref({ x: 0, y: 0 })
+ </script>
+
+ <template>
+   <header>
+-    {{ nodes.map(n => n.label).join(" / ") }}
+     <button @click="guides = !guides">辅助线</button>
+-    <button @click="rename">改名并移动</button>
+-    <button @click="nodes = [...nodes].reverse()">反转顺序</button>
+-    <span v-for="e in edges" :key="e.id">{{ byId.get(e.source)?.label }} → {{ byId.get(e.target)?.label }}</span>
+-    <button @click="nodes = nodes.map(n => n.id === 'b' ? { ...n, y: n.y === 112 ? 12 : 112 } : n)">移动审批</button>
+-    <button @click="hide = !hide">模拟缺失终点</button>
+     <output>{{ status }}</output>
+     <button @click="bounded = !bounded">{{ bounded ? "限制边界" : "允许越界" }}</button>
++    <button @click="pan.x += 20">右移 20</button>
++    <span style="min-width: 82px">{{ Math.round(pan.x) }}, {{ Math.round(pan.y) }}</span>
+   </header>
+   <div ref="board" class="board" :class="{ guides }">
+-    <div class="world">
++    <div class="world" :style="{ transform: `translate(${pan.x}px, ${pan.y}px)` }">
+       <svg class="wires">
+         <g v-for="line in lines" :key="line.edge.id">
+## 6.2
+--- Flow.vue
++++ Flow.vue
+@@ -43,4 +43,8 @@
+ const bounded = ref(true)
+ const pan = ref({ x: 0, y: 0 })
++function beginPan(e: PointerEvent) {
++  if (e.button !== 0 || drag) return
++  status.value = '平移开始'
++}
+ </script>
+
+@@ -53,5 +57,5 @@
+     <span style="min-width: 82px">{{ Math.round(pan.x) }}, {{ Math.round(pan.y) }}</span>
+   </header>
+-  <div ref="board" class="board" :class="{ guides }">
++  <div ref="board" class="board" @pointerdown.self="beginPan" :class="{ guides }">
+     <div class="world" :style="{ transform: `translate(${pan.x}px, ${pan.y}px)` }">
+       <svg class="wires">
+@@ -84,3 +88,4 @@
+ .card { position: absolute; box-sizing: border-box; width: 84px; height: 42px; margin-bottom: 6px; display: grid; place-items: center; background: white; border: 1px solid #9489ef; border-radius: 9px; box-shadow: 0 3px 8px #534ca817; pointer-events: auto; }
+ .card { touch-action: none; user-select: none; cursor: grab; }
++.board { touch-action: none; user-select: none; }
+ </style>
+## 6.3
+--- Flow.vue
++++ Flow.vue
+@@ -43,8 +43,18 @@
+ const bounded = ref(true)
+ const pan = ref({ x: 0, y: 0 })
++let hand: { pointer: number, x: number, y: number } | null = null
+ function beginPan(e: PointerEvent) {
+   if (e.button !== 0 || drag) return
++  if (hand) return
++  board.value!.setPointerCapture(e.pointerId)
++  hand = { pointer: e.pointerId, x: e.clientX - pan.value.x, y: e.clientY - pan.value.y }
+   status.value = '平移开始'
+ }
++function stopPan(e: PointerEvent) {
++  if (hand?.pointer === e.pointerId) {
++    hand = null
++    status.value = '平移结束'
++  }
++}
+ </script>
+
+@@ -57,5 +67,5 @@
+     <span style="min-width: 82px">{{ Math.round(pan.x) }}, {{ Math.round(pan.y) }}</span>
+   </header>
+-  <div ref="board" class="board" @pointerdown.self="beginPan" :class="{ guides }">
++  <div ref="board" class="board" @pointerdown.self="beginPan" @pointerup="stopPan" :class="{ guides }">
+     <div class="world" :style="{ transform: `translate(${pan.x}px, ${pan.y}px)` }">
+       <svg class="wires">
+## 6.4
+--- Flow.vue
++++ Flow.vue
+@@ -17,5 +17,5 @@
+ let drag: { id: string, pointer: number, left: number, top: number, x: number, y: number } | null = null
+ function start(e: PointerEvent, node: FlowNode) {
+-  if (drag || e.button !== 0) return
++  if (hand || drag || e.button !== 0) return
+   const target = e.currentTarget as HTMLElement
+   target.setPointerCapture(e.pointerId)
+@@ -57,4 +57,8 @@
+   }
+ }
++function movePan(e: PointerEvent) {
++  if (!hand || hand.pointer !== e.pointerId) return
++  pan.value = { x: e.clientX - hand.x, y: e.clientY - hand.y }
++}
+ </script>
+
+@@ -67,5 +71,5 @@
+     <span style="min-width: 82px">{{ Math.round(pan.x) }}, {{ Math.round(pan.y) }}</span>
+   </header>
+-  <div ref="board" class="board" @pointerdown.self="beginPan" @pointerup="stopPan" :class="{ guides }">
++  <div ref="board" class="board" @pointerdown.self="beginPan" @pointermove="movePan" @pointerup="stopPan" :class="{ guides }">
+     <div class="world" :style="{ transform: `translate(${pan.x}px, ${pan.y}px)` }">
+       <svg class="wires">
+## 6.5
+--- Flow.vue
++++ Flow.vue
+@@ -43,4 +43,5 @@
+ const bounded = ref(true)
+ const pan = ref({ x: 0, y: 0 })
++let moved = false
+ let hand: { pointer: number, x: number, y: number } | null = null
+ function beginPan(e: PointerEvent) {
+@@ -48,4 +49,5 @@
+   if (hand) return
+   board.value!.setPointerCapture(e.pointerId)
++  moved = false
+   hand = { pointer: e.pointerId, x: e.clientX - pan.value.x, y: e.clientY - pan.value.y }
+   status.value = '平移开始'
+@@ -59,4 +61,5 @@
+ function movePan(e: PointerEvent) {
+   if (!hand || hand.pointer !== e.pointerId) return
++  if (e.clientX - hand.x !== pan.value.x || e.clientY - hand.y !== pan.value.y) moved = true
+   pan.value = { x: e.clientX - hand.x, y: e.clientY - hand.y }
+ }
+@@ -71,5 +74,6 @@
+     <span style="min-width: 82px">{{ Math.round(pan.x) }}, {{ Math.round(pan.y) }}</span>
+   </header>
+-  <div ref="board" class="board" @pointerdown.self="beginPan" @pointermove="movePan" @pointerup="stopPan" :class="{ guides }">
++  <div ref="board" class="board" @pointerdown.self="beginPan" @pointermove="movePan" @pointerup="stopPan" @pointercancel="stopPan"
++    @lostpointercapture="stopPan" @click.self="!moved && (status = '空白点击')" :class="{ guides }">
+     <div class="world" :style="{ transform: `translate(${pan.x}px, ${pan.y}px)` }">
+       <svg class="wires">
+## 6.6
+--- Flow.vue
++++ Flow.vue
+@@ -64,4 +64,7 @@
+   pan.value = { x: e.clientX - hand.x, y: e.clientY - hand.y }
+ }
++function reset() {
++  pan.value = { x: 0, y: 0 }
++}
+ </script>
+
+@@ -73,4 +76,5 @@
+     <button @click="pan.x += 20">右移 20</button>
+     <span style="min-width: 82px">{{ Math.round(pan.x) }}, {{ Math.round(pan.y) }}</span>
++    <button @click="reset">复位</button>
+   </header>
+   <div ref="board" class="board" @pointerdown.self="beginPan" @pointermove="movePan" @pointerup="stopPan" @pointercancel="stopPan"
