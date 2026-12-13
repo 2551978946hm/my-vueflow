@@ -1,0 +1,56 @@
+import { readFileSync, writeFileSync, mkdirSync, readdirSync, rmSync } from 'node:fs'
+import { applyPatch, parsePatch } from 'diff'
+import { strToU8, zipSync } from 'fflate'
+
+// * 教程里的差异块是唯一来源，逐节重放让旧示例不受后续功能影响。
+const root = 'docs/learn'
+const output = root + '/generated'
+const downloads = 'docs/public/learn'
+const files = new Map()
+const chapters = readdirSync(root).filter(name => /^\d\d\.md$/.test(name)).sort()
+rmSync(output, { recursive: true, force: true })
+mkdirSync(downloads, { recursive: true })
+let count = 0
+for (const name of chapters) {
+  const markdown = readFileSync(root + '/' + name, 'utf8')
+  const steps = [...markdown.matchAll(/^```diff\n([\s\S]*?)^```$/gm)]
+  const chapter = name.slice(0, 2)
+  const previews = markdown.match(/^<Lesson /gm) ?? []
+  const headings = markdown.match(/^## \d+\.\d+/gm) ?? []
+  if (!steps.length || steps.length !== headings.length || previews.length !== steps.length + 1) {
+    throw Error(name + ' 的步骤、代码和演示数量不一致')
+  }
+  count += steps.length
+  for (const [index, match] of steps.entries()) {
+    const id = chapter + '-' + (index + 1)
+    // * Markdown 不保留空行的前导空格，解析前还原统一差异格式的上下文标记。
+    for (const patch of parsePatch(match[1].replace(/^$(?=\n)/gm, ' '))) {
+      const file = patch.newFileName
+      if (!/^[\w.-]+\.\w+$/.test(file)) throw Error(id + ': ' + file)
+      const next = applyPatch(files.get(file) ?? '', patch)
+      if (next === false) throw Error(id + ': 无法应用 ' + file)
+      files.set(file, next)
+    }
+    const dir = output + '/' + id
+    mkdirSync(dir, { recursive: true })
+    const imports = []
+    for (const [file, code] of files) {
+      writeFileSync(dir + '/' + file, code)
+      imports.push("import f" + imports.length + " from './" + file + "?raw'")
+    }
+    // * 完整项目源码只在读者展开或复制时下载。
+    writeFileSync(dir + '/snapshot.ts', [
+      "import example from './App.vue'",
+      "export default { example, source: () => import('./source') }",
+    ].join('\n'))
+    writeFileSync(dir + '/source.ts', [
+      ...imports, 'export default {',
+      ...Array.from(files.keys(), (file, i) => JSON.stringify(file) + ': f' + i + ','),
+      '}',
+    ].join('\n'))
+  }
+  const entries = Array.from(files, ([file, code]) => [file, strToU8(code)])
+  writeFileSync(downloads + '/' + chapter + '.zip', zipSync(Object.fromEntries(entries)))
+}
+if (chapters.length !== 15 || count !== 110) throw Error('请核对教学目录与小节数')
+console.log('已生成 ' + count + ' 个分步示例和 ' + chapters.length + ' 份完整项目')

@@ -1,7 +1,7 @@
 <script setup lang="ts">
-import { onMounted, ref, type Component } from 'vue'
+import { nextTick, onMounted, ref, type Component } from 'vue'
 
-defineProps<{ example: Component }>()
+const props = defineProps<{ example: Component, loadSource?: () => Promise<void> }>()
 const ready = ref(false)
 onMounted(() => { ready.value = true })
 const revision = ref(0)
@@ -9,8 +9,29 @@ const expanded = ref(false)
 const source = ref<HTMLElement>()
 const message = ref('')
 
-async function copy() {
+async function showSource() {
   expanded.value = true
+  message.value = ''
+  if (!props.loadSource) return true
+  try {
+    await props.loadSource()
+    await nextTick()
+    return true
+  } catch {
+    message.value = '源码加载失败，请重试'
+    expanded.value = false
+    return false
+  }
+}
+
+function toggleSource() {
+  message.value = ''
+  if (expanded.value) expanded.value = false
+  else void showSource()
+}
+
+async function copy() {
+  if (!await showSource()) return
   const code = source.value?.querySelector('.blocks > .active code, .blocks > :only-child code')
   if (!code) return
   try {
@@ -31,7 +52,7 @@ async function copy() {
       <span role="status">{{ message }}</span>
       <button @click="revision++; message = ''">重置示例</button>
       <button @click="copy">复制源码</button>
-      <button :aria-expanded="expanded" @click="expanded = !expanded; message = ''">
+      <button :aria-expanded="expanded" @click="toggleSource">
         {{ expanded ? '收起源码' : '展开源码' }}
       </button>
     </div>

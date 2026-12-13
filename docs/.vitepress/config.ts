@@ -78,6 +78,35 @@ for (const { text, link, title, index, pages } of sections) {
   if (link !== directory) sidebar[link + '.md'] = sidebar[directory]
 }
 
+const chapters = [
+  '搭建第一个能运行的项目',
+  '创建画布与图层',
+  '让数据变成节点',
+  '从直线到贝塞尔曲线',
+  '拖动节点，连线跟随',
+  '平移画布',
+  '以指针为中心缩放',
+  '从连接点拖出新边',
+  '选中、框选与删除',
+  '自定义节点与动态尺寸',
+  '自定义边、标签与点击范围',
+  '小地图与可见区域',
+  '事件与异步钩子',
+  '把交互逻辑拆成组合函数',
+  '封装组件库并从外部使用',
+].map((title, index) => {
+  const id = String(index + 1).padStart(2, '0')
+  return { text: id + ' ' + title, link: '/learn/' + id }
+})
+nav.splice(2, 0, { text: '手写教程', link: '/learn/' })
+sidebar['/learn/'] = [
+  { text: '从零手写', items: [{ text: '学习路线', link: '/learn/' }] },
+  { text: '基础篇', items: chapters.slice(0, 4) },
+  { text: '交互篇', items: chapters.slice(4, 9) },
+  { text: '进阶篇', items: chapters.slice(9, 13) },
+  { text: '架构篇', items: chapters.slice(13) },
+]
+
 export default defineConfig({
   lang: 'zh-CN',
   title: 'my-vueflow',

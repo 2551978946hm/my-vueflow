@@ -23,3 +23,5 @@ coverage/
 
 /docs/.vitepress/cache/
 /docs/public/demo/
+/docs/learn/generated/
+/docs/public/learn/
