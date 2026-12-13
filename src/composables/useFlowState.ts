@@ -1,6 +1,7 @@
 import { computed, ref, watch, type Ref } from 'vue'
 import type { FlowNode, FlowEdge, FlowOptions, MyVueFlowEvents, Point } from '../types.js'
 import { useBeforeHooks } from './useBeforeHooks.js'
+import { useNodeDimensions } from './useNodeDimensions.js'
 import { useViewport } from './useViewport.js'
 
 type FlowEmit = <K extends keyof MyVueFlowEvents>(name: K, ...args: MyVueFlowEvents[K]) => void
@@ -33,7 +34,8 @@ export function useFlowState(props: Options, nodes: Ref<FlowNode[]>, edges: Ref<
     return !props.readOnly && !busy.value && !placing.value
   }
 
-  const { pan, zoom, visibleArea, clampZoom, limits, viewApi } = useViewport(props, nodes, canvas, busy)
+  const dimensions = useNodeDimensions(props)
+  const { pan, zoom, visibleArea, clampZoom, limits, viewApi } = useViewport(props, nodes, canvas, busy, dimensions)
 
   function canvasPoint(event: MouseEvent) {
     const bounds = edgeLayer.value!.getBoundingClientRect()
@@ -48,7 +50,7 @@ export function useFlowState(props: Options, nodes: Ref<FlowNode[]>, edges: Ref<
   })
 
   return {
-    props, nodes, edges, byId, emit, canvas, edgeLayer, canvasPoint,
+    props, nodes, edges, byId, emit, ...dimensions, canvas, edgeLayer, canvasPoint,
     suppressClick, activePointer, panStart, marquee, draft, placing, canDrag, canConnect,
     check, pending, cancelPending, busy, canStart, canWrite,
     pan, zoom, visibleArea, clampZoom, limits, viewApi,

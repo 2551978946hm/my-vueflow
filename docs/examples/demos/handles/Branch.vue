@@ -10,3 +10,7 @@ import { Handle } from 'my-vueflow'
     <Handle id="retry" type="source" position="bottom" />
   </div>
 </template>
+
+<style scoped>
+.mvf-card { width: 128px; height: 64px; }
+</style>

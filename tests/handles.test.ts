@@ -24,7 +24,7 @@ test('rounded arrow tips touch the outer handle ring on all four sides', () => {
 })
 
 test('custom and legacy edges use the correct ports', async t => {
-  browserMocks.ResizeObserver = class { observe() {} disconnect() {} }
+  browserMocks.ResizeObserver = class { observe() {} unobserve() {} disconnect() {} }
   t.after(() => {
     delete browserMocks.ResizeObserver
     delete browserMocks.document
@@ -90,7 +90,7 @@ test('custom and legacy edges use the correct ports', async t => {
 })
 
 test('edge labels follow the curve, emit the edge on double click and hide when cleared', async t => {
-  browserMocks.ResizeObserver = class { observe() {} disconnect() {} }
+  browserMocks.ResizeObserver = class { observe() {} unobserve() {} disconnect() {} }
   t.after(() => { delete browserMocks.ResizeObserver })
   const root = element('root')
   const nodes = ref([{ id: 'a', x: 0, y: 0 }, { id: 'b', x: 300, y: 100 }])

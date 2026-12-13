@@ -28,7 +28,8 @@ const paths: Record<string, string> = {
   align-items: center;
   justify-content: center;
   gap: 8px;
-  height: 100%;
+  width: 98px;
+  height: 52px;
   border: 1px solid var(--mvf-border-color);
   background: var(--mvf-surface);
   border-radius: 12px;

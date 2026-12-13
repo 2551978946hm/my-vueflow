@@ -67,6 +67,10 @@ export function useNodeDrag(state: FlowState, selection: Selection) {
     return visibleArea.value
   })
 
+  function* dragRects() {
+    for (const [id, origin] of dragGroup) yield { ...origin, ...state.nodeSize(id) }
+  }
+
   function moveNode(node: FlowNode, event: PointerEvent) {
     if (activePointer.value !== event.pointerId || press.value?.nodeId !== node.id) return
 
@@ -79,7 +83,7 @@ export function useNodeDrag(state: FlowState, selection: Selection) {
     const x = (event.clientX - pointerStart.x) / zoom.value
     const y = (event.clientY - pointerStart.y) / zoom.value
     if (x || y) suppressClick.value = true
-    const { dx, dy } = constrainDrag(x, y, dragGroup.values(), dragBounds.value)
+    const { dx, dy } = constrainDrag(x, y, dragRects(), dragBounds.value)
     if (lastDrag) return applyDrag(node, dx, dy)
     if (!dx && !dy) return
     const group = { node, nodes: nodes.value.filter(item => dragGroup.has(item.id)) }

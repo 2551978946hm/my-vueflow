@@ -10,7 +10,8 @@ defineProps<NodeProps>()
 <style scoped>
 .task {
   box-sizing: border-box;
-  height: 100%;
+  width: 128px;
+  height: 52px;
   padding: 0 12px;
   line-height: 50px;
   text-align: center;
