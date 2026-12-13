@@ -2,11 +2,12 @@
 import { ref } from 'vue'
 import ApprovalEdge from './ApprovalEdge.vue'
 import ReviewNode from './ReviewNode.vue'
-import { Background, MiniMap, Controls, MyVueFlow, type FlowNode, type FlowEdge, type MyVueFlowInstance } from 'my-vueflow'
+import { Background, MiniMap, Controls, Panel, MyVueFlow, type FlowNode, type FlowEdge, type MyVueFlowInstance } from 'my-vueflow'
 
 const flow = ref<InstanceType<typeof MyVueFlow> | null>(null)
 const nodes = ref<FlowNode[]>([{ id: 'a', x: 0, y: 0 }])
 const edges = ref<FlowEdge[]>([])
+const visible = ref(false)
 const message = ref('')
 function center(api: MyVueFlowInstance) {
   api.fitView({ padding: 20 })
@@ -35,6 +36,12 @@ function center(api: MyVueFlowInstance) {
   >
     <Background variant="lines" :gap="24" :size="1" color="#dcdfe6" />
     <MiniMap position="top-right" />
+    <Panel position="right" v-model:visible="visible" content-class="details" :content-style="{ width: '180px' }">
+      {{ message }}
+      <template #toggle="{ visible: open, toggle, position }">
+        <button :aria-expanded="open" @click="toggle">{{ position }}</button>
+      </template>
+    </Panel>
     <Controls position="bottom-left" />
     <template #toolbar="{ busy, zoom, fitView, deleteSelection, canDelete }">
       <button :disabled="busy" @click="fitView()">{{ zoom.toFixed(2) }}</button>

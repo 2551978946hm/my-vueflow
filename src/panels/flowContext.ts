@@ -13,7 +13,7 @@ export const flowKey: InjectionKey<FlowContext> = Symbol('my-vueflow')
 
 export function useFlowContext() {
   const flow = inject(flowKey, null)
-  if (!flow) throw new Error('Background、MiniMap 和 Controls 必须放在 MyVueFlow 内部')
+  if (!flow) throw new Error('Background、MiniMap、Controls 和 Panel 必须放在 MyVueFlow 内部')
   return flow
 }
 

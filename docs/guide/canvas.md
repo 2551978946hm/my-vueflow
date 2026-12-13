@@ -12,4 +12,6 @@
 
 把 Background、MiniMap 和 Controls 放到画布默认插槽。背景网格便于观察相对位置，小地图显示当前视野，缩放按钮适合没有滚轮的设备。
 
+需要固定的节点列表、标题或工具栏时，可将 [Panel](../api/panel.md) 放在画布的四边。面板独立展开和收起，位置不随画布平移或缩放。
+
 [切换面板](../examples/panels.md) · [试用视图控制](../examples/viewport.md) · [完整视图参数](../api/flow.md#缩放与适应视图)

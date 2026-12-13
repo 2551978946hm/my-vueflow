@@ -32,7 +32,7 @@ export default defineConfig({
     sidebar: [
       { text: '使用指南', items: links('guide', { '': '项目介绍', 'quick-start': '快速开始', concepts: '核心概念', nodes: '节点与连接点', edges: '连线与标签', canvas: '画布与视图', interaction: '交互与权限', advanced: '进阶用法' }) },
       { text: '交互示例', items: links('examples', { '': '全部示例', basic: '基础流程图', 'custom-node': '自定义节点', handles: '自定义连接点', 'custom-edge': '自定义连线', labels: '连线标签', bounds: '节点边界', viewport: '视图控制', panels: '画布组件', selection: '选择与框选', readonly: '只读模式', hooks: '前置钩子', methods: '编程式 API', theme: '主题定制' }) },
-      { text: 'API 参考', items: [{ text: '接口索引', link: '/api' }, ...links('api', { flow: 'MyVueFlow', handle: 'Handle', 'base-edge': 'BaseEdge', background: 'Background', minimap: 'MiniMap', controls: 'Controls', events: '事件与钩子', methods: '实例方法', types: 'TypeScript', styles: 'CSS 变量' })] },
+      { text: 'API 参考', items: [{ text: '接口索引', link: '/api' }, ...links('api', { flow: 'MyVueFlow', handle: 'Handle', 'base-edge': 'BaseEdge', background: 'Background', minimap: 'MiniMap', controls: 'Controls', panel: 'Panel', events: '事件与钩子', methods: '实例方法', types: 'TypeScript', styles: 'CSS 变量' })] },
     ],
     socialLinks: [{ icon: 'github', link: repo }],
     search: { provider: 'local', options: { locales: { root: { translations: {

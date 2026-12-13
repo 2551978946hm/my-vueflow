@@ -1,11 +1,11 @@
-import type { BackgroundVariant, MyVueFlowInstance } from 'my-vueflow'
+import type { BackgroundVariant, MyVueFlowInstance, PanelToggleProps } from 'my-vueflow'
 import type { VNodeChild } from 'vue'
 import type { TestContext } from 'node:test'
 import type { ResizeCallback } from './renderer.ts'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { h, ref, nextTick } from 'vue'
-import { Background, Controls, MiniMap, MyVueFlow } from 'my-vueflow'
+import { Background, Controls, MiniMap, MyVueFlow, Panel } from 'my-vueflow'
 import { browserMocks, element, renderer, tree } from './renderer.ts'
 
 function mount(t: TestContext, content?: () => VNodeChild) {
@@ -34,7 +34,7 @@ function mount(t: TestContext, content?: () => VNodeChild) {
 
 test('bare canvas has no background grid, controls or minimap', t => {
   const { find } = mount(t)
-  for (const name of ['pattern', 'mvf-controls', 'mvf-minimap']) assert.equal(find(name), undefined)
+  for (const name of ['pattern', 'mvf-controls', 'mvf-minimap', 'mvf-panel']) assert.equal(find(name), undefined)
   assert.ok(find('mvf__node'))
 })
 
@@ -84,4 +84,58 @@ test('controls respect limits and minimap follows the viewport and selection', a
   await nextTick()
   assert.equal(button('适应视图')!.props.disabled, true)
   assert.equal(find('mvf-minimap__node mvf-minimap__node--selected'), undefined)
+})
+
+test('panels toggle independently and retain slot contents across viewport changes', async t => {
+  const visible = ref(false)
+  const { find, flow, button } = mount(t, () => [
+    h(Panel, { position: 'left', visible: visible.value, 'onUpdate:visible': value => { visible.value = value } },
+      () => h('input', { value: '审核' })),
+    h(Panel, {}, () => h('strong', '流程')),
+  ])
+  const input = find('input')!
+  assert.equal(input.parent!.props.hidden, true)
+  button('展开左侧面板')!.props.onClick()
+  await nextTick()
+  assert.equal(visible.value, true)
+  assert.equal(input.parent!.props.hidden, false)
+  button('收起顶部面板')!.props.onClick()
+  await nextTick()
+  assert.equal(find('strong')!.parent!.props.hidden, true)
+  assert.equal(visible.value, true)
+  visible.value = false
+  flow.setViewport({ x: 80, y: 70, zoom: 0.8 })
+  await nextTick()
+  assert.equal(input.parent!.props.hidden, true)
+  assert.equal(find('input'), input)
+  assert.equal(button('展开左侧面板')!.props['aria-expanded'], false)
+})
+
+test('custom panel styles and toggle slot support external control', async t => {
+  const showToggle = ref(true)
+  const visible = ref(true)
+  const { find, button } = mount(t, () => h(Panel, {
+    position: 'right', class: 'outer', contentClass: ['detail', { active: visible.value }],
+    contentStyle: { display: 'grid', width: '160px' }, showToggle: showToggle.value,
+    visible: visible.value, 'onUpdate:visible': value => { visible.value = value },
+  }, {
+    default: () => h('input'),
+    toggle: ({ toggle, visible, position }: PanelToggleProps) =>
+      h('button', { title: position, onClick: toggle }, visible ? '关闭' : '打开'),
+  }))
+  const content = find('input')!.parent!
+  assert.match(content.parent!.props.class!, /outer/)
+  assert.match(content.props.class!, /detail active/)
+  assert.equal(content.props.style.width, '160px')
+  assert.equal(button('收起右侧面板'), undefined)
+  button('right')!.props.onClick()
+  await nextTick()
+  assert.equal(visible.value, false)
+  assert.equal(content.props.style.display, 'none')
+  assert.equal(button('right')!.text, '打开')
+  showToggle.value = false
+  visible.value = true
+  await nextTick()
+  assert.equal(find('button'), undefined)
+  assert.equal(content.props.style.display, 'grid')
 })

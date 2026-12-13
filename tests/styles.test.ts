@@ -10,7 +10,7 @@ test('published CSS only targets library classes without Vue scope IDs or Tailwi
   for (const selector of selectors) {
     assert.match(selector.trim(), /^\.mvf(?:[-_][\w-]+)?(?::[\w:-]+)*$/)
   }
-  for (const name of ['.mvf', '.mvf__node', '.mvf__handle', '.mvf__edge', '.mvf-controls', '.mvf-minimap', '.mvf-background']) {
+  for (const name of ['.mvf', '.mvf__node', '.mvf__handle', '.mvf__edge', '.mvf-controls', '.mvf-minimap', '.mvf-background', '.mvf-panel']) {
     assert.ok(selectors.some(selector => selector.trim() === name), name)
   }
 })

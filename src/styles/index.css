@@ -5,6 +5,7 @@
 @import "./base/handle.css";
 @import "./base/edge.css";
 @import "./base/selection.css";
+@import "./panels/panel.css";
 @import "./panels/background.css";
 @import "./panels/minimap.css";
 @import "./panels/controls.css";
