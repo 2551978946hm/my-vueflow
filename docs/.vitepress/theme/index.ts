@@ -1,6 +1,7 @@
 import { useRoute, type Theme } from 'vitepress'
 import DefaultTheme from 'vitepress/theme'
 import { h, watch } from 'vue'
+import RouteProgress from './RouteProgress.vue'
 import 'my-vueflow/style.css'
 import './style.css'
 
@@ -28,7 +29,7 @@ export default {
         },
         { flush: 'post' },
       )
-      return () => h(DefaultTheme.Layout)
+      return () => h(DefaultTheme.Layout, null, { 'layout-top': () => h(RouteProgress) })
     },
   },
 } satisfies Theme
