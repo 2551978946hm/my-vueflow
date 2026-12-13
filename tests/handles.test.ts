@@ -104,7 +104,7 @@ test('edge labels follow the curve, emit the edge on double click and hide when 
   const label = () => tree(root).find(el => el.props.class === 'mvf__edge-label')
   assert.equal(label(), undefined)
   const event = { stopPropagation() {} }
-  tree(root).find(el => el.props.class === 'mvf__edge-hit')!.props.onDblclick(event)
+  tree(root).find(el => el.props.class === 'mvf__edge')!.props.onDblclick(event)
   assert.equal(edits.pop(), edges.value[0])
   edges.value[0].label = '提交'
   await nextTick()

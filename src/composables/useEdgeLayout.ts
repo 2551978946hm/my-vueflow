@@ -3,7 +3,7 @@ import { edgeGeometry, findPort, layoutHandles } from '../core/geometry.js'
 import type { FlowEdge, HandleProps, HandleType } from '../types.js'
 import type { FlowState } from './useFlowState.js'
 
-export function useEdgeLayout({ nodes, edges, byId, nodeSize }: FlowState, selectedEdges: Ref<Set<FlowEdge>>) {
+export function useEdgeLayout({ props, nodes, edges, byId, nodeSize }: FlowState, selectedEdges: Ref<Set<FlowEdge>>) {
   const registry = ref(new Map<string, Set<HandleProps>>())
   const ports = computed(() => new Map(nodes.value.map(node => [
     node.id, layoutHandles(Array.from(registry.value.get(node.id) ?? []), nodeSize(node.id)),
@@ -26,10 +26,16 @@ export function useEdgeLayout({ nodes, edges, byId, nodeSize }: FlowState, selec
     const source = endpoint(edge.source, 'source', edge.sourceHandle)
     const target = endpoint(edge.target, 'target', edge.targetHandle)
     if (!source || !target) return []
-    return [{ id: edgeKey(edge), edge, ...edgeGeometry(source, target, selectedEdges.value.has(edge)) }]
+    const selected = selectedEdges.value.has(edge)
+    const renderer = edge.type && props.edgeTypes && Object.hasOwn(props.edgeTypes, edge.type)
+      ? props.edgeTypes[edge.type] : undefined
+    return [{
+      id: edgeKey(edge), renderer,
+      props: { edge, data: edge.data, source, target, selected, ...edgeGeometry(source, target, selected) },
+    }]
   }))
 
-  const labeledLines = computed(() => lines.value.filter(line => line.edge.label?.trim()))
+  const labeledLines = computed(() => lines.value.filter(line => !line.renderer && line.props.edge.label?.trim()))
 
   return { registry, ports, endpoint, edgeKey, lines, labeledLines }
 }

@@ -170,7 +170,7 @@ test('read-only permits inspection and panning while blocking canvas edits', asy
   const pointer = { ...event, currentTarget: canvas, target: canvas, stopPropagation() {}, preventDefault() {} }
   canvas.props.onKeydown({ ...pointer, key: 'Delete' })
   assert.equal(props.nodes.length, 2)
-  tree(root).find(el => el.props.class === 'mvf__edge-hit')!.props.onDblclick(pointer)
+  tree(root).find(el => el.props.class === 'mvf__edge')!.props.onDblclick(pointer)
   const port = tree(root).find(el => el.props.class === 'mvf__handle mvf__handle--source')!
   port.props.onPointerdown(pointer)
   await nextTick()
@@ -280,7 +280,7 @@ test('canvas clicks use world coordinates and edge labels share edge click event
   canvas.props.onPointerup(pointer)
   canvas.props.onClick(pointer)
   canvas.props.onDblclick(pointer)
-  for (const cls of ['mvf__edge-label', 'mvf__edge-hit']) tree(root).find(el => el.props.class === cls)!.props.onClick(event)
+  for (const cls of ['mvf__edge-label', 'mvf__edge']) tree(root).find(el => el.props.class === cls)!.props.onClick(event)
   assert.deepEqual(clicks, [{ x: -10, y: 0 }, { x: -10, y: 0 }, 'go', 'go'])
 })
 

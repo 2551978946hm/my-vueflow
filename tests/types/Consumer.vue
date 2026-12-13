@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { ref } from 'vue'
+import ApprovalEdge from './ApprovalEdge.vue'
 import ReviewNode from './ReviewNode.vue'
 import { Background, MiniMap, Controls, MyVueFlow, type FlowNode, type FlowEdge, type MyVueFlowInstance } from 'my-vueflow'
 
@@ -18,6 +19,7 @@ function center(api: MyVueFlowInstance) {
     v-model:nodes="nodes"
     v-model:edges="edges"
     :node-types="{ review: ReviewNode }"
+    :edge-types="{ approval: ApprovalEdge }"
     :node-bounds="{ x: 0, y: 0, width: 800, height: 600 }"
     :before-delete="async ({ nodes }) => nodes.length < 2"
     :before-connect="edge => edge.source !== edge.target"

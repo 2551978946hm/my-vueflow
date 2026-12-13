@@ -38,6 +38,6 @@ const features = [
         <p>{{ description }}</p>
       </a>
     </section>
-    <footer><a :href="withBase('/examples/')">浏览全部 12 个示例 →</a><a href="https://github.com/2551978946hm/my-vueflow">GitHub ↗</a></footer>
+    <footer><a :href="withBase('/examples/')">浏览全部示例 →</a><a href="https://github.com/2551978946hm/my-vueflow">GitHub ↗</a></footer>
   </main>
 </template>

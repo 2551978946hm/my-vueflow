@@ -42,8 +42,37 @@ export interface Connection {
 
 export interface FlowEdge<Data = unknown> extends Connection {
   id?: string
+  type?: string
   label?: string
   data?: Data
+}
+
+export interface EdgeEndpoint extends Point {
+  id?: string
+  type: HandleType
+  dx: number
+  dy: number
+}
+
+export interface EdgeProps<Data = unknown> {
+  edge: FlowEdge<Data>
+  data: Data | undefined
+  selected: boolean
+  source: EdgeEndpoint
+  target: EdgeEndpoint
+  path: string
+  labelX: number
+  labelY: number
+}
+
+export interface BaseEdgeProps {
+  path: string
+  stroke?: string
+  strokeWidth?: number | string
+  strokeDasharray?: number | string
+  label?: string
+  labelX?: number
+  labelY?: number
 }
 
 export type EdgeKey = string | Connection | { id: string }
@@ -79,6 +108,7 @@ export type BeforeHook<T> = (payload: T) => boolean | Promise<boolean>
 
 export interface FlowOptions {
   nodeTypes?: Record<string, Component>
+  edgeTypes?: Record<string, Component>
   nodeBounds?: NodeBounds
   beforeSelect?: BeforeHook<FlowSelection>
   beforeDelete?: BeforeHook<FlowSelection>

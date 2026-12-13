@@ -58,6 +58,7 @@ const edges = ref<FlowEdge[]>([
 ## 定制画布
 
 - **自定义节点**。通过 `node-types` 注册组件，用 `Handle` 声明输入和输出端口。参考[审核节点](demo/ReviewNode.vue)和[多端口连线示例](docs/api/handle.md#自定义连接点-handle)。
+- **自定义连线**。通过 `edge-types` 注册 SVG 组件，按连线的 `type` 选择渲染方式。参考[连线指南](docs/guide/edges.md#自定义连线)和 [BaseEdge](docs/api/base-edge.md)。
 - **控制编辑权限**。用 `read-only` 展示只读流程，或通过[操作前置钩子](docs/api/events.md#操作前置钩子)在删除前弹窗确认、在连线前校验业务规则。
 - **从外部操作画布**。通过[组件实例](docs/api/methods.md#编程式-api)增删节点、更新连线或调用 `fitView()`，通过[交互事件](docs/api/events.md#交互事件)获取选中项和视图变化。
 - **调整主题**。在画布容器内覆盖[样式变量](src/styles/variables.css)，可分别设置节点、连线和端口的颜色。

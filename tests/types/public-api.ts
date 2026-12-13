@@ -43,7 +43,7 @@ export const listeners: MyVueFlowListeners = {
 export function checkUsage(api: Instance, node: FlowNode<Review>, edge: FlowEdge, props: NodeProps<Review>) {
   const owner: string | undefined = props.data?.owner
   const added: Promise<boolean> = api.addNode(node)
-  const updated: Promise<boolean> = api.updateEdge(edge, { label: '通过' })
+  const updated: Promise<boolean> = api.updateEdge(edge, { type: 'approval', label: '通过' })
   const view: Viewport = api.getViewport()
   api.$emit('node-click', node, new MouseEvent('click'))
   api.$emit('connect-end', null)

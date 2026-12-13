@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import ApprovalEdge from './ApprovalEdge.vue'
 import ReviewNode from './ReviewNode.vue'
 import TaskNode from './TaskNode.vue'
 import { nextTick, ref } from 'vue'
@@ -8,6 +9,7 @@ import { ElButton, ElCard, ElDescriptions, ElDescriptionsItem, ElMessageBox, ElS
 import type { FlowNode, FlowEdge, NodeDrag, NodePress, Point, FlowSelection, MyVueFlowInstance } from '../src'
 
 const flow = ref<MyVueFlowInstance | null>(null)
+const edgeTypes = { approval: ApprovalEdge }
 const nodeTypes = { review: ReviewNode, task: TaskNode }
 const labels = { start: '开始', review: '审核', task: '任务', end: '结束' }
 const nodes = ref<FlowNode[]>([
@@ -17,7 +19,7 @@ const nodes = ref<FlowNode[]>([
 ])
 const edges = ref<FlowEdge[]>([
   { source: 'start', target: 'review', targetHandle: 'in', label: '提交' },
-  { source: 'review', sourceHandle: 'pass', target: 'end', label: '通过' },
+  { source: 'review', sourceHandle: 'pass', target: 'end', type: 'approval', label: '通过', data: { color: '#059669' } },
 ])
 const press = ref<NodePress | null>(null)
 const lastEvent = ref('—')
@@ -98,6 +100,7 @@ async function editLabel(item: FlowNode | FlowEdge) {
         v-model:nodes="nodes"
         v-model:edges="edges"
         :node-types="nodeTypes"
+        :edge-types="edgeTypes"
         :read-only="readOnly"
         :before-delete="confirmDeletion ? beforeDelete : undefined"
         :nodes-draggable="nodesDraggable"

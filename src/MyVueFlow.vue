@@ -2,6 +2,7 @@
 import { provide } from 'vue'
 import { flowKey } from './panels/flowContext.js'
 import { nodeWidth, nodeHeight } from './core/geometry.js'
+import BaseEdge from './edges/BaseEdge.vue'
 import DefaultNode from './nodes/DefaultNode.vue'
 import NodeContent from './nodes/NodeContent.vue'
 import { useFlowState } from './composables/useFlowState.js'
@@ -91,22 +92,24 @@ provide(flowKey, { nodes, nodeSize, selectedNodes, pan, zoom, visibleArea, busy,
   >
     <div class="mvf__viewport" :style="{ transform: `translate(${pan.x}px, ${pan.y}px) scale(${zoom})` }">
       <svg ref="edgeLayer" class="mvf__edges" aria-label="节点连线">
-        <g v-for="line in lines" :key="line.id" class="mvf__edge"
-          :class="{ 'mvf__edge--selected': selectedEdges.has(line.edge) }">
-          <path class="mvf__edge-path" :d="line.path" />
-          <path class="mvf__edge-hit" :d="line.path"
-            @pointerdown="selectEdge(line.edge, $event)"
-            @click="emit('edge-click', line.edge, $event)"
-            @dblclick.stop="editEdge(line.edge)" />
+        <g
+          v-for="{ id, renderer, props: line } in lines" :key="id" class="mvf__edge"
+          :class="{ 'mvf__edge--selected': line.selected }"
+          @pointerdown="selectEdge(line.edge, $event)"
+          @click="emit('edge-click', line.edge, $event)"
+          @dblclick.stop="editEdge(line.edge)"
+        >
+          <component v-if="renderer" :is="renderer" v-bind="line" />
+          <BaseEdge v-else :path="line.path" />
         </g>
         <rect v-if="box" class="mvf__selection" v-bind="box" />
         <path v-if="preview" class="mvf__preview" :d="preview" />
       </svg>
       <span
-        v-for="line in labeledLines"
-        :key="line.id"
+        v-for="{ id, props: line } in labeledLines"
+        :key="id"
         class="mvf__edge-label"
-        :class="{ 'mvf__edge-label--selected': selectedEdges.has(line.edge) }"
+        :class="{ 'mvf__edge-label--selected': line.selected }"
         :style="{ left: line.labelX + 'px', top: line.labelY + 'px' }"
         :title="line.edge.label"
         @pointerdown.stop="selectEdge(line.edge, $event)"
