@@ -3,10 +3,10 @@ import { edgeGeometry, findPort, layoutHandles } from '../core/geometry.js'
 import type { FlowEdge, HandleProps, HandleType } from '../types.js'
 import type { FlowState } from './useFlowState.js'
 
-export function useEdgeLayout({ nodes, edges, byId }: FlowState, selectedEdges: Ref<Set<FlowEdge>>) {
+export function useEdgeLayout({ nodes, edges, byId, nodeSize }: FlowState, selectedEdges: Ref<Set<FlowEdge>>) {
   const registry = ref(new Map<string, Set<HandleProps>>())
   const ports = computed(() => new Map(nodes.value.map(node => [
-    node.id, layoutHandles(Array.from(registry.value.get(node.id) ?? [])),
+    node.id, layoutHandles(Array.from(registry.value.get(node.id) ?? []), nodeSize(node.id)),
   ])))
 
   function endpoint(nodeId: string, type: HandleType, handleId?: string) {

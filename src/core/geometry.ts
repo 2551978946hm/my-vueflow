@@ -6,6 +6,8 @@ export interface Port extends Anchor { type: HandleType; id?: string }
 
 export const nodeWidth = 98
 export const nodeHeight = 52
+export type NodeSize = Pick<Rect, 'width' | 'height'>
+export const defaultSize: NodeSize = { width: nodeWidth, height: nodeHeight }
 
 const directions = {
   left: [-1, 0], right: [1, 0], top: [0, -1], bottom: [0, 1],
@@ -15,7 +17,7 @@ const defaults: HandleConfig[] = [
   { type: 'source', position: 'right' },
 ]
 
-export function layoutHandles(handles: HandleConfig[]): Port[] {
+export function layoutHandles(handles: HandleConfig[], size = defaultSize): Port[] {
   const ports = handles.length ? handles : defaults
   const counts = new Map<HandlePosition, number>()
   const indices = new Map<HandlePosition, number>()
@@ -27,8 +29,8 @@ export function layoutHandles(handles: HandleConfig[]): Port[] {
     const [dx, dy] = directions[position]
     return {
       type, id, dx, dy,
-      x: nodeWidth * (dx ? (dx + 1) / 2 : ratio),
-      y: nodeHeight * (dy ? (dy + 1) / 2 : ratio),
+      x: size.width * (dx ? (dx + 1) / 2 : ratio),
+      y: size.height * (dy ? (dy + 1) / 2 : ratio),
     }
   })
 }
@@ -64,12 +66,12 @@ export function edgeGeometry(source: Anchor, target: Anchor, selected = false) {
   return { ...curve, path: `${curve.path} L ${tipX} ${tipY} ${arrow}` }
 }
 
-export function constrainDrag(dx: number, dy: number, origins: Iterable<Point>, bounds: Rect | null) {
+export function constrainDrag(dx: number, dy: number, origins: Iterable<Point & Partial<NodeSize>>, bounds: Rect | null) {
   if (bounds) {
-    const right = bounds.x + bounds.width - nodeWidth
-    const bottom = bounds.y + bounds.height - nodeHeight
     // * Keep one displacement for the group. Outlying nodes can move back without snapping.
     for (const item of origins) {
+      const right = bounds.x + bounds.width - (item.width ?? nodeWidth)
+      const bottom = bounds.y + bounds.height - (item.height ?? nodeHeight)
       dx = Math.max(Math.min(0, bounds.x - item.x), Math.min(Math.max(0, right - item.x), dx))
       dy = Math.max(Math.min(0, bounds.y - item.y), Math.min(Math.max(0, bottom - item.y), dy))
     }

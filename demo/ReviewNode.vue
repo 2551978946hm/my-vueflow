@@ -21,7 +21,8 @@ defineProps<NodeProps<{ owner: string }>>()
   display: grid;
   align-content: center;
   text-align: center;
-  height: 100%;
+  width: 144px;
+  height: 76px;
   padding: 0 12px;
   box-sizing: border-box;
   color: #53389e;

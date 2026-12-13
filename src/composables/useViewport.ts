@@ -1,13 +1,13 @@
 import type { Ref } from 'vue'
 import type { FitViewOptions, FlowNode, FlowOptions, Viewport } from '../types.js'
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
-import { nodeWidth, nodeHeight } from '../core/geometry.js'
+import type { NodeDimensions } from './useNodeDimensions.js'
 
 function positive(value: number | undefined, fallback: number) {
   return value !== undefined && Number.isFinite(value) && value > 0 ? value : fallback
 }
 
-export function useViewport(props: FlowOptions, nodes: Ref<FlowNode[]>, canvas: Ref<HTMLElement | null>, busy: Ref<boolean>) {
+export function useViewport(props: FlowOptions, nodes: Ref<FlowNode[]>, canvas: Ref<HTMLElement | null>, busy: Ref<boolean>, dimensions: NodeDimensions) {
   const pan = ref({ x: 0, y: 0 })
   const size = ref({ width: 0, height: 0 })
   const limits = computed(() => {
@@ -76,10 +76,11 @@ export function useViewport(props: FlowOptions, nodes: Ref<FlowNode[]>, canvas: 
     const padding = settings.padding !== undefined && Number.isFinite(settings.padding) ? Math.max(0, settings.padding) : 40
     let left = Infinity, top = Infinity, right = -Infinity, bottom = -Infinity
     for (const node of nodes.value) {
+      const size = dimensions.nodeSize(node.id)
       left = Math.min(left, node.x)
       top = Math.min(top, node.y)
-      right = Math.max(right, node.x + nodeWidth)
-      bottom = Math.max(bottom, node.y + nodeHeight)
+      right = Math.max(right, node.x + size.width)
+      bottom = Math.max(bottom, node.y + size.height)
     }
     const scale = Math.min(
       (width - 2 * padding) / (right - left),
@@ -91,7 +92,8 @@ export function useViewport(props: FlowOptions, nodes: Ref<FlowNode[]>, canvas: 
   }
 
   // * Wait for both a measurable canvas and initial data without refitting on every edit.
-  const ready = computed(() => size.value.width > 0 && size.value.height > 0 && nodes.value.length > 0)
+  const ready = computed(() => size.value.width > 0 && size.value.height > 0 && nodes.value.length > 0
+    && nodes.value.every(dimensions.ready))
   let fitted = false
   watch([() => props.fitView, ready, busy], ([enabled, available, interacting]) => {
     if (!enabled) fitted = false

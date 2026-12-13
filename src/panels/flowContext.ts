@@ -1,8 +1,9 @@
 import { inject, type InjectionKey, type PropType, type Ref } from 'vue'
 import type { FlowNode, PanelPosition } from '../types.js'
 import type { useViewport } from '../composables/useViewport.js'
+import type { NodeDimensions } from '../composables/useNodeDimensions.js'
 
-interface FlowContext extends Pick<ReturnType<typeof useViewport>, 'pan' | 'zoom' | 'visibleArea' | 'limits' | 'viewApi'> {
+interface FlowContext extends Pick<NodeDimensions, 'nodeSize'>, Pick<ReturnType<typeof useViewport>, 'pan' | 'zoom' | 'visibleArea' | 'limits' | 'viewApi'> {
   nodes: Ref<FlowNode[]>
   selectedNodes: Ref<Set<string>>
   busy: Ref<boolean>

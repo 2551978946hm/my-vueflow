@@ -28,13 +28,16 @@ const props = withDefaults(defineProps<FlowOptions>(), {
 const emit = defineEmits<Omit<MyVueFlowEvents, 'update:nodes' | 'update:edges'>>()
 defineSlots<MyVueFlowSlots>()
 
-function rendererFor(type?: string) {
-  return type && Object.hasOwn(props.nodeTypes, type) ? props.nodeTypes[type] : DefaultNode
+function nodeStyle(node: FlowNode) {
+  const position = { left: node.x + 'px', top: node.y + 'px' }
+  return !customRenderer(node)
+    ? { ...position, width: nodeWidth + 'px', height: nodeHeight + 'px' }
+    : { ...position, width: 'max-content' }
 }
 
 const state = useFlowState(props, nodes, edges, emit)
 const {
-  canvas, edgeLayer, byId, canWrite, placing, busy, canDrag, canConnect, suppressClick,
+  nodeSize, customRenderer, vMeasure, canvas, edgeLayer, byId, canWrite, placing, busy, canDrag, canConnect, suppressClick,
   panStart, activePointer, pan, zoom, visibleArea, limits, viewApi,
 } = state
 const { fitView, resetView } = viewApi
@@ -58,7 +61,7 @@ const graphApi = useGraphApi({
 })
 defineExpose({ ...graphApi, ...viewApi } satisfies MyVueFlowInstance)
 
-provide(flowKey, { nodes, selectedNodes, pan, zoom, visibleArea, busy, limits, viewApi })
+provide(flowKey, { nodes, nodeSize, selectedNodes, pan, zoom, visibleArea, busy, limits, viewApi })
 </script>
 
 <template>
@@ -113,12 +116,13 @@ provide(flowKey, { nodes, selectedNodes, pan, zoom, visibleArea, busy, limits, v
       <div
         v-for="node in nodes"
         :key="node.id"
+        v-measure="customRenderer(node) ? node.id : undefined"
         class="mvf__node"
         :class="{
           'mvf__node--selected': selectedNodes.has(node.id),
           'mvf__node--dragging': press?.nodeId === node.id && activePointer !== null,
         }"
-        :style="{ left: node.x + 'px', top: node.y + 'px', width: nodeWidth + 'px', height: nodeHeight + 'px' }"
+        :style="nodeStyle(node)"
         @click="!suppressClick && emit('node-click', node, $event)"
         @dblclick="!readOnly && !busy && !placing && emit('node-dblclick', node)"
         @pointerdown="recordPress(node, $event)"
@@ -132,7 +136,7 @@ provide(flowKey, { nodes, selectedNodes, pan, zoom, visibleArea, busy, limits, v
           @unregister="registry.delete(node.id)"
         >
           <component
-            :is="rendererFor(node.type)"
+            :is="customRenderer(node) ?? DefaultNode"
             :node="node"
             :data="node.data"
             :selected="selectedNodes.has(node.id)"

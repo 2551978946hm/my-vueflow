@@ -16,3 +16,8 @@ test('outlying nodes can move toward bounds without jumping or moving farther ou
   assert.deepEqual(constrainDrag(5, -5, group, bounds), { dx: 5, dy: -5 })
   assert.deepEqual(constrainDrag(-5, 5, group, bounds), { dx: 0, dy: 0 })
 })
+
+test('group dragging respects different node sizes on each axis', () => {
+  const group = [{ x: 0, y: 0, width: 180, height: 20 }, { x: 60, y: 30, width: 32, height: 115 }]
+  assert.deepEqual(constrainDrag(90, 90, group, bounds), { dx: 18, dy: 7 })
+})

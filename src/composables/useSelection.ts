@@ -1,5 +1,4 @@
 import { computed, ref, watch } from 'vue'
-import { nodeWidth, nodeHeight } from '../core/geometry.js'
 import type { FlowEdge, Rect } from '../types.js'
 import type { FlowState } from './useFlowState.js'
 
@@ -76,7 +75,8 @@ export function useSelection(state: FlowState) {
     const ids = new Set(additive ? selectedNodes.value : [])
     const links = new Set(additive ? selectedEdges.value : [])
     for (const node of nodes.value) {
-      if (node.x >= x && node.y >= y && node.x + nodeWidth <= x + width && node.y + nodeHeight <= y + height) {
+      const size = state.nodeSize(node.id)
+      if (node.x >= x && node.y >= y && node.x + size.width <= x + width && node.y + size.height <= y + height) {
         ids.add(node.id)
       }
     }
