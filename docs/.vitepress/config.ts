@@ -109,6 +109,21 @@ sidebar['/learn/'] = [
 
 export default defineConfig({
   lang: 'zh-CN',
+  markdown: {
+    codeTransformers: [{
+      // * 仅给差异标记留出视觉间距，保留原始补丁文本和代码缩进。
+      span(node, _line, _column, line, token) {
+        if (this.options.lang !== 'diff' || line.children.length) return
+        const text = token.content
+        if (!/^[+ -]/.test(text) || /^(?:\+\+\+|---) /.test(text)) return
+        node.children = [
+          { type: 'element', tagName: 'span', properties: { className: ['patch-marker'] },
+            children: [{ type: 'text', value: text[0] }] },
+          { type: 'text', value: text.slice(1) },
+        ]
+      },
+    }],
+  },
   title: 'my-vueflow',
   description: '用 Vue 3 和 TypeScript 构建可交互的流程图',
   base,
