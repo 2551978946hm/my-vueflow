@@ -27,15 +27,16 @@ for (const name of chapters) {
   for (const [index, patchText] of steps.entries()) {
     const id = chapter + '-' + (index + 1)
     // * 补丁中省略了空行的前导空格，解析前还原统一差异格式的上下文标记。
-    for (const patch of parsePatch(patchText.replace(/^$(?=\n)/gm, ' '))) {
+    const patchesForStep = parsePatch(patchText.replace(/^$(?=\n)/gm, ' '))
+    for (const patch of patchesForStep) {
       const file = patch.newFileName
       if (!/^[\w.-]+\.\w+$/.test(file)) throw Error(id + ': ' + file)
       const next = applyPatch(files.get(file) ?? '', patch)
       if (next === false) throw Error(id + ': 无法应用 ' + file)
       files.set(file, next)
     }
-    // * 先定义节点类型，等画布组件就绪后再生成第一个可运行示例。
-    if (!files.has('App.vue')) continue
+    // * 只修改类型的步骤沿用上一节画面，无需重复展示。
+    if (!files.has('App.vue') || patchesForStep.every(patch => patch.newFileName === 'types.ts')) continue
     examples++
     const dir = output + '/' + id
     mkdirSync(dir, { recursive: true })
