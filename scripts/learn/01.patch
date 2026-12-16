@@ -105,3 +105,59 @@
 +import vue from '@vitejs/plugin-vue'
 +
 +export default defineConfig({ plugins: [vue()] })
+## 1.3
+--- App.vue
++++ App.vue
+@@ -1,11 +1,37 @@
+ <script setup lang="ts">
++import { reactive } from 'vue'
+ import type { FlowNode } from './types'
+
+-const node: FlowNode = { id: 'a', label: '提交', x: 24, y: 40 }
++const node = reactive<FlowNode>({ id: 'a', label: '提交', x: 24, y: 40 })
++let drag: { id: number, dx: number, dy: number } | null = null
++
++function start(e: PointerEvent) {
++  if (drag || e.button !== 0) return
++  const card = e.currentTarget as HTMLElement
++  card.setPointerCapture(e.pointerId)
++  drag = { id: e.pointerId, dx: e.clientX - node.x, dy: e.clientY - node.y }
++}
++
++function move(e: PointerEvent) {
++  if (!drag || drag.id !== e.pointerId) return
++  const card = e.currentTarget as HTMLElement
++  const board = card.parentElement!
++  const x = e.clientX - drag.dx
++  const y = e.clientY - drag.dy
++  node.x = Math.max(0, Math.min(x, board.clientWidth - card.offsetWidth))
++  node.y = Math.max(0, Math.min(y, board.clientHeight - card.offsetHeight))
++}
++
++function end(e: PointerEvent) {
++  if (drag?.id === e.pointerId) drag = null
++}
+ </script>
+
+ <template>
+   <div class="board">
+-    <div class="card" :style="{ left: node.x + 'px', top: node.y + 'px' }">
++    <div class="card"
++      @pointerdown="start" @pointermove="move"
++      @pointerup="end" @pointercancel="end" @lostpointercapture="end"
++      :style="{ left: node.x + 'px', top: node.y + 'px' }">
+       {{ node.label }}
+     </div>
+@@ -22,4 +48,7 @@
+ .card {
+   position: absolute;
++  cursor: grab;
++  touch-action: none;
++  user-select: none;
+   display: grid;
+   place-items: center;
+@@ -34,3 +63,4 @@
+   box-shadow: 0 3px 8px #534ca817;
+ }
++.card:active { cursor: grabbing; }
+ </style>
