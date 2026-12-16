@@ -20,11 +20,10 @@ for (const name of chapters) {
   const previews = markdown.match(/^<Lesson /gm) ?? []
   const headings = markdown.match(/^## \d+\.\d+/gm) ?? []
   const labels = patches.match(/^## \d+\.\d+/gm) ?? []
-  if (!steps.length || steps.length !== headings.length || labels.some((label, i) => label !== headings[i])
-    || previews.length !== steps.length) {
+  if (!steps.length || steps.length !== headings.length || labels.some((label, i) => label !== headings[i])) {
     throw Error(name + ' 的步骤、代码和演示数量不一致')
   }
-  count += steps.length
+  let examples = 0
   for (const [index, patchText] of steps.entries()) {
     const id = chapter + '-' + (index + 1)
     // * 补丁中省略了空行的前导空格，解析前还原统一差异格式的上下文标记。
@@ -35,6 +34,9 @@ for (const name of chapters) {
       if (next === false) throw Error(id + ': 无法应用 ' + file)
       files.set(file, next)
     }
+    // * 先定义节点类型，等画布组件就绪后再生成第一个可运行示例。
+    if (!files.has('App.vue')) continue
+    examples++
     const dir = output + '/' + id
     mkdirSync(dir, { recursive: true })
     const imports = []
@@ -53,6 +55,8 @@ for (const name of chapters) {
       '}',
     ].join('\n'))
   }
+  if (!examples || previews.length !== examples) throw Error(name + ' 的示例数量不一致')
+  count += examples
   const entries = Array.from(files, ([file, code]) => [file, strToU8(code)])
   writeFileSync(downloads + '/' + chapter + '.zip', zipSync(Object.fromEntries(entries)))
 }

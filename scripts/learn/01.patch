@@ -1,9 +1,23 @@
 ## 1.1
+--- types.ts
++++ types.ts
+@@ -0,0 +1,8 @@
++export interface Point {
++  x: number
++  y: number
++}
++export interface FlowNode extends Point {
++  id: string
++  label: string
++}
+## 1.2
 --- App.vue
 +++ App.vue
-@@ -0,0 +1,34 @@
+@@ -0,0 +1,36 @@
 +<script setup lang="ts">
-+const node = { id: 'a', label: '提交', x: 24, y: 40 }
++import type { FlowNode } from './types'
++
++const node: FlowNode = { id: 'a', label: '提交', x: 24, y: 40 }
 +</script>
 +
 +<template>
@@ -91,12 +105,14 @@
 +import vue from '@vitejs/plugin-vue'
 +
 +export default defineConfig({ plugins: [vue()] })
-## 1.2
+## 1.3
 --- App.vue
 +++ App.vue
-@@ -1,34 +1,26 @@
+@@ -1,36 +1,26 @@
  <script setup lang="ts">
--const node = { id: 'a', label: '提交', x: 24, y: 40 }
+-import type { FlowNode } from './types'
+-
+-const node: FlowNode = { id: 'a', label: '提交', x: 24, y: 40 }
 +import Flow from './Flow.vue'
 +import { ref } from 'vue'
 +
@@ -207,15 +223,9 @@
 +</style>
 --- types.ts
 +++ types.ts
-@@ -0,0 +1,15 @@
-+export interface Point {
-+  x: number
-+  y: number
-+}
-+export interface FlowNode extends Point {
-+  id: string
-+  label: string
-+}
+@@ -7,2 +7,9 @@
+   label: string
+ }
 +export interface Connection {
 +  source: string
 +  target: string
@@ -223,7 +233,7 @@
 +export interface FlowEdge extends Connection {
 +  id: string
 +}
-## 1.3
+## 1.4
 --- Flow.vue
 +++ Flow.vue
 @@ -12,4 +12,11 @@
@@ -258,7 +268,7 @@
 +export function port(n: FlowNode, out: boolean): Point {
 +  return { x: n.x + (out ? 84 : 0), y: n.y + 21 }
 +}
-## 1.4
+## 1.5
 --- Flow.vue
 +++ Flow.vue
 @@ -12,5 +12,5 @@
