@@ -88,6 +88,20 @@ sidebar['/learn/'] = [{
 }]
 
 export default defineConfig({
+  markdown: {
+    // * Vue 标签内无法用行尾注释标注差异，改从代码围栏读取行号。
+    codeTransformers: [{
+      name: 'lesson-code-diff',
+      line(node, line) {
+        const meta = this.options.meta?.__raw ?? ''
+        for (const [, kind, lines] of meta.matchAll(/(?:^|\s)(add|remove|change)=([\d,]+)/g)) {
+          if (lines.split(',').includes(String(line))) {
+            this.addClassToHast(node, ['diff', kind])
+          }
+        }
+      },
+    }],
+  },
   lang: 'zh-CN',
   title: 'my-vueflow',
   description: '用 Vue 3 和 TypeScript 构建可交互的流程图',
