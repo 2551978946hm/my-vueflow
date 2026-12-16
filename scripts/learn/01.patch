@@ -109,12 +109,52 @@
 ## 1.3
 --- App.vue
 +++ App.vue
-@@ -1,12 +1,56 @@
- <script setup lang="ts">
- import { ref } from 'vue'
+@@ -3,11 +3,17 @@
  import type { FlowNode } from './types'
 
  const node = ref<FlowNode>({ id: 'a', label: '提交', x: 24, y: 40 })
++const selectedId = ref<string | null>(null)
+ </script>
+
+ <template>
+-  <div class="board">
+-    <div class="card" :style="{ left: node.x + 'px', top: node.y + 'px' }">
++  <div class="board" @pointerdown.self.left="selectedId = null">
++    <div
++      class="card"
++      :class="{ selected: selectedId === node.id }"
++      @pointerdown.left="selectedId = node.id"
++      :style="{ left: node.x + 'px', top: node.y + 'px' }"
++    >
+       {{ node.label }}
+     </div>
+   </div>
+@@ -22,6 +28,7 @@
+ }
+ .card {
+   position: absolute;
++  cursor: pointer;
+   display: grid;
+   place-items: center;
+   box-sizing: border-box;
+@@ -34,4 +41,9 @@
+   font: 600 14px system-ui;
+   box-shadow: 0 3px 8px #534ca817;
+ }
++.card.selected {
++  border-color: #635bff;
++  background: #eeedff;
++  box-shadow: 0 0 0 3px #635bff33;
++}
+ </style>
+## 1.4
+--- App.vue
++++ App.vue
+@@ -4,6 +4,49 @@
+
+ const node = ref<FlowNode>({ id: 'a', label: '提交', x: 24, y: 40 })
+ const selectedId = ref<string | null>(null)
++
 +type DragStart = {
 +  id: number
 +  clientX: number
@@ -127,6 +167,7 @@
 +
 +function start(e: PointerEvent) {
 +  if (drag || e.button !== 0) return
++  selectedId.value = node.value.id
 +  const card = e.currentTarget as HTMLElement
 +  card.setPointerCapture(e.pointerId)
 +  drag = {
@@ -159,30 +200,39 @@
  </script>
 
  <template>
-   <div class="board">
--    <div class="card" :style="{ left: node.x + 'px', top: node.y + 'px' }">
-+    <div class="card"
-+      @pointerdown="start" @pointermove="move"
+@@ -11,7 +54,9 @@
+     <div
+       class="card"
+       :class="{ selected: selectedId === node.id }"
+-      @pointerdown.left="selectedId = node.id"
++      @pointerdown="start"
++      @pointermove="move"
 +      @pointerup="end"
-+      :style="{ left: node.x + 'px', top: node.y + 'px' }">
+       :style="{ left: node.x + 'px', top: node.y + 'px' }"
+     >
        {{ node.label }}
-     </div>
-@@ -23,4 +67,6 @@
+@@ -28,7 +73,8 @@
+ }
  .card {
    position: absolute;
+-  cursor: pointer;
 +  cursor: grab;
 +  user-select: none;
    display: grid;
    place-items: center;
-@@ -35,3 +81,4 @@
+   box-sizing: border-box;
+@@ -41,6 +87,7 @@
+   font: 600 14px system-ui;
    box-shadow: 0 3px 8px #534ca817;
  }
 +.card:active { cursor: grabbing; }
- </style>
-## 1.4
+ .card.selected {
+   border-color: #635bff;
+   background: #eeedff;
+## 1.5
 --- App.vue
 +++ App.vue
-@@ -2,9 +2,15 @@
+@@ -2,11 +2,17 @@
  import { ref } from 'vue'
  import type { FlowNode } from './types'
 
@@ -193,19 +243,23 @@
 +  { id: 'c', label: '归档', x: 24, y: 232 },
 +])
 +
+ const selectedId = ref<string | null>(null)
+
  type DragStart = {
    id: number
 +  node: FlowNode
    clientX: number
    clientY: number
    x: number
-@@ -13,14 +19,15 @@
+@@ -15,15 +21,16 @@
 
  let drag: DragStart | null = null
 
 -function start(e: PointerEvent) {
 +function start(e: PointerEvent, node: FlowNode) {
    if (drag || e.button !== 0) return
+-  selectedId.value = node.value.id
++  selectedId.value = node.id
    const card = e.currentTarget as HTMLElement
    card.setPointerCapture(e.pointerId)
    drag = {
@@ -217,7 +271,7 @@
    }
  }
 
-@@ -37,8 +44,8 @@
+@@ -40,8 +47,8 @@
    const { x, y } = getNodePosition(drag, e)
    const card = e.currentTarget as HTMLElement
    const board = card.parentElement!
@@ -228,29 +282,29 @@
  }
 
  function end(e: PointerEvent) {
-@@ -48,10 +55,15 @@
-
+@@ -52,12 +59,14 @@
  <template>
-   <div class="board">
--    <div class="card"
--      @pointerdown="start" @pointermove="move"
-+    <div
+   <div class="board" @pointerdown.self.left="selectedId = null">
+     <div
 +      v-for="node in nodes"
 +      :key="node.id"
-+      class="card"
+       class="card"
+       :class="{ selected: selectedId === node.id }"
+-      @pointerdown="start"
 +      :style="{ left: node.x + 'px', top: node.y + 'px' }"
 +      @pointerdown="start($event, node)"
-+      @pointermove="move"
+       @pointermove="move"
        @pointerup="end"
--      :style="{ left: node.x + 'px', top: node.y + 'px' }">
-+    >
+-      :style="{ left: node.x + 'px', top: node.y + 'px' }"
+     >
        {{ node.label }}
      </div>
-   </div>
-@@ -80,5 +92,5 @@
+@@ -87,7 +96,7 @@
    font: 600 14px system-ui;
    box-shadow: 0 3px 8px #534ca817;
  }
 -.card:active { cursor: grabbing; }
 +.card:active { z-index: 1; cursor: grabbing; }
- </style>
+ .card.selected {
+   border-color: #635bff;
+   background: #eeedff;
