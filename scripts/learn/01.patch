@@ -179,3 +179,78 @@
  }
 +.card:active { cursor: grabbing; }
  </style>
+## 1.4
+--- App.vue
++++ App.vue
+@@ -2,9 +2,15 @@
+ import { ref } from 'vue'
+ import type { FlowNode } from './types'
+
+-const node = ref<FlowNode>({ id: 'a', label: '提交', x: 24, y: 40 })
++const nodes = ref<FlowNode[]>([
++  { id: 'a', label: '提交', x: 24, y: 40 },
++  { id: 'b', label: '审核', x: 132, y: 136 },
++  { id: 'c', label: '归档', x: 24, y: 232 },
++])
++
+ type DragStart = {
+   id: number
++  node: FlowNode
+   clientX: number
+   clientY: number
+   x: number
+@@ -13,14 +19,15 @@
+
+ let drag: DragStart | null = null
+
+-function start(e: PointerEvent) {
++function start(e: PointerEvent, node: FlowNode) {
+   if (drag || e.button !== 0) return
+   const card = e.currentTarget as HTMLElement
+   card.setPointerCapture(e.pointerId)
+   drag = {
+     id: e.pointerId,
++    node,
+     clientX: e.clientX, clientY: e.clientY,
+-    x: node.value.x, y: node.value.y,
++    x: node.x, y: node.y,
+   }
+ }
+
+@@ -37,8 +44,8 @@
+   const { x, y } = getNodePosition(drag, e)
+   const card = e.currentTarget as HTMLElement
+   const board = card.parentElement!
+-  node.value.x = Math.max(0, Math.min(x, board.clientWidth - card.offsetWidth))
+-  node.value.y = Math.max(0, Math.min(y, board.clientHeight - card.offsetHeight))
++  drag.node.x = Math.max(0, Math.min(x, board.clientWidth - card.offsetWidth))
++  drag.node.y = Math.max(0, Math.min(y, board.clientHeight - card.offsetHeight))
+ }
+
+ function end(e: PointerEvent) {
+@@ -48,10 +55,15 @@
+
+ <template>
+   <div class="board">
+-    <div class="card"
+-      @pointerdown="start" @pointermove="move"
++    <div
++      v-for="node in nodes"
++      :key="node.id"
++      class="card"
++      :style="{ left: node.x + 'px', top: node.y + 'px' }"
++      @pointerdown="start($event, node)"
++      @pointermove="move"
+       @pointerup="end"
+-      :style="{ left: node.x + 'px', top: node.y + 'px' }">
++    >
+       {{ node.label }}
+     </div>
+   </div>
+@@ -80,5 +92,5 @@
+   font: 600 14px system-ui;
+   box-shadow: 0 3px 8px #534ca817;
+ }
+-.card:active { cursor: grabbing; }
++.card:active { z-index: 1; cursor: grabbing; }
+ </style>
