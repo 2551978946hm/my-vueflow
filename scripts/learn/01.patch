@@ -109,27 +109,46 @@
 ## 1.3
 --- App.vue
 +++ App.vue
-@@ -1,12 +1,37 @@
+@@ -1,12 +1,56 @@
  <script setup lang="ts">
  import { ref } from 'vue'
  import type { FlowNode } from './types'
 
  const node = ref<FlowNode>({ id: 'a', label: '提交', x: 24, y: 40 })
-+let drag: { id: number, dx: number, dy: number } | null = null
++type DragStart = {
++  id: number
++  clientX: number
++  clientY: number
++  x: number
++  y: number
++}
++
++let drag: DragStart | null = null
 +
 +function start(e: PointerEvent) {
 +  if (drag || e.button !== 0) return
 +  const card = e.currentTarget as HTMLElement
 +  card.setPointerCapture(e.pointerId)
-+  drag = { id: e.pointerId, dx: e.clientX - node.value.x, dy: e.clientY - node.value.y }
++  drag = {
++    id: e.pointerId,
++    clientX: e.clientX, clientY: e.clientY,
++    x: node.value.x, y: node.value.y,
++  }
++}
++
++function getNodePosition(start: DragStart, e: PointerEvent) {
++  const dx = e.clientX - start.clientX
++  const dy = e.clientY - start.clientY
++
++  // * 位移从按下时算起，始终加在节点的起始坐标上，避免重复累加。
++  return { x: start.x + dx, y: start.y + dy }
 +}
 +
 +function move(e: PointerEvent) {
 +  if (!drag || drag.id !== e.pointerId) return
++  const { x, y } = getNodePosition(drag, e)
 +  const card = e.currentTarget as HTMLElement
 +  const board = card.parentElement!
-+  const x = e.clientX - drag.dx
-+  const y = e.clientY - drag.dy
 +  node.value.x = Math.max(0, Math.min(x, board.clientWidth - card.offsetWidth))
 +  node.value.y = Math.max(0, Math.min(y, board.clientHeight - card.offsetHeight))
 +}
@@ -148,7 +167,7 @@
 +      :style="{ left: node.x + 'px', top: node.y + 'px' }">
        {{ node.label }}
      </div>
-@@ -23,4 +48,7 @@
+@@ -23,4 +67,7 @@
  .card {
    position: absolute;
 +  cursor: grab;
@@ -156,7 +175,7 @@
 +  user-select: none;
    display: grid;
    place-items: center;
-@@ -35,3 +63,4 @@
+@@ -35,3 +82,4 @@
    box-shadow: 0 3px 8px #534ca817;
  }
 +.card:active { cursor: grabbing; }
