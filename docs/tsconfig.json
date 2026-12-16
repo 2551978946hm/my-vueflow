@@ -3,5 +3,5 @@
   "compilerOptions": {
     "paths": { "my-vueflow": ["../dist/index.d.ts"] }
   },
-  "include": ["components/**/*.vue", "examples/**/*.vue", ".vitepress/config.ts", ".vitepress/theme/**/*.ts"]
+  "include": ["learn/generated/**/*.vue", "learn/generated/**/*.ts", "components/**/*.vue", "examples/**/*.vue", ".vitepress/config.ts", ".vitepress/theme/**/*.ts"]
 }

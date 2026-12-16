@@ -78,7 +78,30 @@ for (const { text, link, title, index, pages } of sections) {
   if (link !== directory) sidebar[link + '.md'] = sidebar[directory]
 }
 
+nav.splice(2, 0, { text: '手写教程', link: '/learn/' })
+sidebar['/learn/'] = [{
+  text: '从零手写',
+  items: [
+    { text: '教程目录', link: '/learn/' },
+    { text: '01 节点的定义、渲染、选中与拖拽', link: '/learn/01' },
+  ],
+}]
+
 export default defineConfig({
+  markdown: {
+    // * Vue 标签内无法用行尾注释标注差异，改从代码围栏读取行号。
+    codeTransformers: [{
+      name: 'lesson-code-diff',
+      line(node, line) {
+        const meta = this.options.meta?.__raw ?? ''
+        for (const [, kind, lines] of meta.matchAll(/(?:^|\s)(add|remove)=(all|[\d,]+)/g)) {
+          if (lines === 'all' || lines.split(',').includes(String(line))) {
+            this.addClassToHast(node, ['diff', kind])
+          }
+        }
+      },
+    }],
+  },
   lang: 'zh-CN',
   title: 'my-vueflow',
   description: '用 Vue 3 和 TypeScript 构建可交互的流程图',

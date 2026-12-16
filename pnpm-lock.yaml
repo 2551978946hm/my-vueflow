@@ -17,9 +17,15 @@ importers:
       '@vitejs/plugin-vue':
         specifier: ^6.0.0
         version: 6.1.1(vite@8.4.2(@types/node@22.20.8)(jiti@2.7.0))(vue@3.5.47(typescript@5.9.3))
+      diff:
+        specifier: ^9.0.0
+        version: 9.0.0
       element-plus:
         specifier: ^2.14.9
         version: 2.14.9(vue@3.5.47(typescript@5.9.3))
+      fflate:
+        specifier: ^0.8.4
+        version: 0.8.4
       tailwindcss:
         specifier: ^4.3.5
         version: 4.3.5
@@ -928,6 +934,10 @@ packages:
   devlop@1.1.0:
     resolution: {integrity: sha512-RWmIqhcFf1lRYBvNmr7qTNuyCt/7/ns2jbpp1+PalgE/rDQcBT0fioSMUpJ93irlUhC5hrg4cYqe6U+0ImW0rA==}
 
+  diff@9.0.0:
+    resolution: {integrity: sha512-svtcdpS8CgJyqAjEQIXdb3OjhFVVYjzGAPO8WGCmRbrml64SPw/jJD4GoE98aR7r25A0XcgrK3F02yw9R/vhQw==}
+    engines: {node: '>=0.3.1'}
+
   element-plus@2.14.9:
     resolution: {integrity: sha512-ugBD9sxCQNLNhqzQLB2xdtkqGAE395pJ/p8ck8wzKS490lAf6OfANOuZN3+n97fFA7DfTgn/8W+p74e9IIMUYQ==}
     peerDependencies:
@@ -960,6 +970,9 @@ packages:
     peerDependenciesMeta:
       picomatch:
         optional: true
+
+  fflate@0.8.4:
+    resolution: {integrity: sha512-31zLjOeUJqsPvFbeH42HtJbWsD1yuoqmx8qkBr34rC7FbWbN8R8wdFydoXLcT2zM+LjOdXZxUQ6e7lcub5vuoQ==}
 
   focus-trap@7.8.0:
     resolution: {integrity: sha512-/yNdlIkpWbM0ptxno3ONTuf+2g318kh2ez3KSeZN5dZ8YC6AAmgeWz+GasYYiBJPFaYcSAPeu4GfhUaChzIJXA==}
@@ -2116,6 +2129,8 @@ snapshots:
     dependencies:
       dequal: 2.0.3
 
+  diff@9.0.0: {}
+
   element-plus@2.14.9(vue@3.5.47(typescript@5.9.3)):
     dependencies:
       '@ctrl/tinycolor': 4.3.2
@@ -2175,6 +2190,8 @@ snapshots:
   fdir@6.5.0(picomatch@4.0.7):
     optionalDependencies:
       picomatch: 4.0.7
+
+  fflate@0.8.4: {}
 
   focus-trap@7.8.0:
     dependencies:
