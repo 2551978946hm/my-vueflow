@@ -163,19 +163,18 @@
 -    <div class="card" :style="{ left: node.x + 'px', top: node.y + 'px' }">
 +    <div class="card"
 +      @pointerdown="start" @pointermove="move"
-+      @pointerup="end" @pointercancel="end" @lostpointercapture="end"
++      @pointerup="end"
 +      :style="{ left: node.x + 'px', top: node.y + 'px' }">
        {{ node.label }}
      </div>
-@@ -23,4 +67,7 @@
+@@ -23,4 +67,6 @@
  .card {
    position: absolute;
 +  cursor: grab;
-+  touch-action: none;
 +  user-select: none;
    display: grid;
    place-items: center;
-@@ -35,3 +82,4 @@
+@@ -35,3 +81,4 @@
    box-shadow: 0 3px 8px #534ca817;
  }
 +.card:active { cursor: grabbing; }
