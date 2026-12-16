@@ -1,8 +1,102 @@
 ## 1.1
 --- App.vue
 +++ App.vue
-@@ -0,0 +1,26 @@
+@@ -0,0 +1,34 @@
 +<script setup lang="ts">
++const node = { id: 'a', label: '提交', x: 24, y: 40 }
++</script>
++
++<template>
++  <div class="board">
++    <div class="card" :style="{ left: node.x + 'px', top: node.y + 'px' }">
++      {{ node.label }}
++    </div>
++  </div>
++</template>
++
++<style scoped>
++.board {
++  position: relative;
++  height: 320px;
++  overflow: hidden;
++  background: white radial-gradient(#ccd3e8 1px, transparent 1px) 0 0 / 16px 16px;
++}
++.card {
++  position: absolute;
++  display: grid;
++  place-items: center;
++  box-sizing: border-box;
++  width: 84px;
++  height: 42px;
++  border: 1px solid #9489ef;
++  border-radius: 9px;
++  background: white;
++  color: #253456;
++  font: 600 14px system-ui;
++  box-shadow: 0 3px 8px #534ca817;
++}
++</style>
+--- index.html
++++ index.html
+@@ -0,0 +1,6 @@
++<!doctype html>
++<meta charset="utf-8">
++<link rel="icon" href="data:,">
++<meta name="viewport" content="width=device-width, initial-scale=1">
++<div id="app"></div>
++<script type="module" src="/main.ts"></script>
+--- main.ts
++++ main.ts
+@@ -0,0 +1,4 @@
++import { createApp } from 'vue'
++import App from './App.vue'
++
++createApp(App).mount('#app')
+--- package.json
++++ package.json
+@@ -0,0 +1,19 @@
++{
++  "name": "learn-flow",
++  "private": true,
++  "type": "module",
++  "scripts": {
++    "dev": "vite",
++    "check": "vue-tsc --noEmit",
++    "build": "vite build"
++  },
++  "dependencies": {
++    "vue": "^3.5.0"
++  },
++  "devDependencies": {
++    "vite": "^8.0.0",
++    "@vitejs/plugin-vue": "^6.0.0",
++    "typescript": "~5.9.3",
++    "vue-tsc": "^3.4.1"
++  }
++}
+--- tsconfig.json
++++ tsconfig.json
+@@ -0,0 +1,7 @@
++{
++  "compilerOptions": {
++    "target": "ES2022", "module": "ESNext", "moduleResolution": "Bundler",
++    "strict": true, "skipLibCheck": true, "types": ["vite/client"]
++  },
++  "include": ["*.ts", "*.vue"]
++}
+--- vite.config.ts
++++ vite.config.ts
+@@ -0,0 +1,4 @@
++import { defineConfig } from 'vite'
++import vue from '@vitejs/plugin-vue'
++
++export default defineConfig({ plugins: [vue()] })
+## 1.2
+--- App.vue
++++ App.vue
+@@ -1,34 +1,26 @@
+ <script setup lang="ts">
+-const node = { id: 'a', label: '提交', x: 24, y: 40 }
 +import Flow from './Flow.vue'
 +import { ref } from 'vue'
 +
@@ -13,21 +107,45 @@
 +const nodes = ref<FlowNode[]>([first, { id: 'b', label: '审批', x: 176, y: 112 },
 +  { id: 'c', label: '归档', x: 44, y: 208 }])
 +const edges = ref<FlowEdge[]>([link])
-+</script>
-+
-+<template>
+ </script>
+
+ <template>
+-  <div class="board">
+-    <div class="card" :style="{ left: node.x + 'px', top: node.y + 'px' }">
+-      {{ node.label }}
+-    </div>
 +  <div class="course">
 +    <Flow v-model:nodes="nodes" v-model:edges="edges" />
 +    <small>{{ nodes.length }} 个节点 · {{ edges.length }} 条边</small>
-+  </div>
-+</template>
-+
-+<style scoped>
+   </div>
+ </template>
+
+ <style scoped>
+-.board {
+-  position: relative;
+-  height: 320px;
+-  overflow: hidden;
+-  background: white radial-gradient(#ccd3e8 1px, transparent 1px) 0 0 / 16px 16px;
+-}
+-.card {
+-  position: absolute;
+-  display: grid;
+-  place-items: center;
+-  box-sizing: border-box;
+-  width: 84px;
+-  height: 42px;
+-  border: 1px solid #9489ef;
+-  border-radius: 9px;
+-  background: white;
+-  color: #253456;
+-  font: 600 14px system-ui;
+-  box-shadow: 0 3px 8px #534ca817;
+-}
 +.course { padding: 14px; color: #253456; background: #f7f9ff; font: 14px/1.6 system-ui; }
 +.course :deep(button) { cursor: pointer; padding: 4px 8px; border: 1px solid #d2d8f2; border-radius: 6px; background: white; color: #4336ae; font: 13px/1.5 system-ui; }
 +.course > button { margin: 8px 5px 0 0; }
 +.course small { display: block; margin-top: 8px; }
-+</style>
+ </style>
 --- DefaultNode.vue
 +++ DefaultNode.vue
 @@ -0,0 +1,7 @@
@@ -87,54 +205,6 @@
 +.guides { background-image: radial-gradient(#ccd3e8 1px, transparent 1px); background-size: 16px 16px; }
 +.card { position: absolute; box-sizing: border-box; width: 84px; height: 42px; margin-bottom: 6px; display: grid; place-items: center; background: white; border: 1px solid #9489ef; border-radius: 9px; box-shadow: 0 3px 8px #534ca817; pointer-events: auto; }
 +</style>
---- index.html
-+++ index.html
-@@ -0,0 +1,6 @@
-+<!doctype html>
-+<meta charset="utf-8">
-+<link rel="icon" href="data:,">
-+<meta name="viewport" content="width=device-width, initial-scale=1">
-+<div id="app"></div>
-+<script type="module" src="/main.ts"></script>
---- main.ts
-+++ main.ts
-@@ -0,0 +1,4 @@
-+import { createApp } from 'vue'
-+import App from './App.vue'
-+
-+createApp(App).mount('#app')
---- package.json
-+++ package.json
-@@ -0,0 +1,19 @@
-+{
-+  "name": "learn-flow",
-+  "private": true,
-+  "type": "module",
-+  "scripts": {
-+    "dev": "vite",
-+    "check": "vue-tsc --noEmit",
-+    "build": "vite build"
-+  },
-+  "dependencies": {
-+    "vue": "^3.5.0"
-+  },
-+  "devDependencies": {
-+    "vite": "^8.0.0",
-+    "@vitejs/plugin-vue": "^6.0.0",
-+    "typescript": "~5.9.3",
-+    "vue-tsc": "^3.4.1"
-+  }
-+}
---- tsconfig.json
-+++ tsconfig.json
-@@ -0,0 +1,7 @@
-+{
-+  "compilerOptions": {
-+    "target": "ES2022", "module": "ESNext", "moduleResolution": "Bundler",
-+    "strict": true, "skipLibCheck": true, "types": ["vite/client"]
-+  },
-+  "include": ["*.ts", "*.vue"]
-+}
 --- types.ts
 +++ types.ts
 @@ -0,0 +1,15 @@
@@ -153,14 +223,7 @@
 +export interface FlowEdge extends Connection {
 +  id: string
 +}
---- vite.config.ts
-+++ vite.config.ts
-@@ -0,0 +1,4 @@
-+import { defineConfig } from 'vite'
-+import vue from '@vitejs/plugin-vue'
-+
-+export default defineConfig({ plugins: [vue()] })
-## 1.2
+## 1.3
 --- Flow.vue
 +++ Flow.vue
 @@ -12,4 +12,11 @@
@@ -195,7 +258,7 @@
 +export function port(n: FlowNode, out: boolean): Point {
 +  return { x: n.x + (out ? 84 : 0), y: n.y + 21 }
 +}
-## 1.3
+## 1.4
 --- Flow.vue
 +++ Flow.vue
 @@ -12,5 +12,5 @@

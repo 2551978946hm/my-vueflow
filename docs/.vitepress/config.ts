@@ -79,7 +79,7 @@ for (const { text, link, title, index, pages } of sections) {
 }
 
 const chapters = [
-  '节点、端点与连线',
+  '从画布和单个节点开始',
   '拖动节点与平移画布',
   '坐标换算与缩放',
   '拖线建边',
