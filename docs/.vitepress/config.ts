@@ -94,8 +94,8 @@ export default defineConfig({
       name: 'lesson-code-diff',
       line(node, line) {
         const meta = this.options.meta?.__raw ?? ''
-        for (const [, kind, lines] of meta.matchAll(/(?:^|\s)(add|remove)=([\d,]+)/g)) {
-          if (lines.split(',').includes(String(line))) {
+        for (const [, kind, lines] of meta.matchAll(/(?:^|\s)(add|remove)=(all|[\d,]+)/g)) {
+          if (lines === 'all' || lines.split(',').includes(String(line))) {
             this.addClassToHast(node, ['diff', kind])
           }
         }
