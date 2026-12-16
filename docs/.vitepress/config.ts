@@ -78,29 +78,14 @@ for (const { text, link, title, index, pages } of sections) {
   if (link !== directory) sidebar[link + '.md'] = sidebar[directory]
 }
 
-const chapters = [
-  '从节点数据到画布渲染',
-  '拖动节点与平移画布',
-  '坐标换算与缩放',
-  '拖线建边',
-  '框选、组拖与删除',
-  '自定义节点与端口',
-  '自定义边与命中区域',
-  '小地图与可见区域',
-  '事件与异步校验',
-  '实例隔离与流程图 API',
-].map((title, index) => {
-  const id = String(index + 1).padStart(2, '0')
-  return { text: id + ' ' + title, link: '/learn/' + id }
-})
 nav.splice(2, 0, { text: '手写教程', link: '/learn/' })
-sidebar['/learn/'] = [
-  { text: '从零手写', items: [{ text: '学习路线', link: '/learn/' }] },
-  { text: '图形与视口', items: chapters.slice(0, 3) },
-  { text: '编辑交互', items: chapters.slice(3, 5) },
-  { text: '自定义渲染', items: chapters.slice(5, 8) },
-  { text: '状态与接口', items: chapters.slice(8, 10) },
-]
+sidebar['/learn/'] = [{
+  text: '从零手写',
+  items: [
+    { text: '教程目录', link: '/learn/' },
+    { text: '01 从节点数据到画布渲染', link: '/learn/01' },
+  ],
+}]
 
 export default defineConfig({
   lang: 'zh-CN',
