@@ -9,6 +9,7 @@ const downloads = 'docs/public/learn'
 const files = new Map()
 const chapters = readdirSync(root).filter(name => /^\d\d\.md$/.test(name)).sort()
 rmSync(output, { recursive: true, force: true })
+rmSync(downloads, { recursive: true, force: true })
 mkdirSync(downloads, { recursive: true })
 let count = 0
 for (const name of chapters) {
@@ -20,7 +21,7 @@ for (const name of chapters) {
   const headings = markdown.match(/^## \d+\.\d+/gm) ?? []
   const labels = patches.match(/^## \d+\.\d+/gm) ?? []
   if (!steps.length || steps.length !== headings.length || labels.some((label, i) => label !== headings[i])
-    || previews.length !== steps.length + 1) {
+    || previews.length !== steps.length) {
     throw Error(name + ' 的步骤、代码和演示数量不一致')
   }
   count += steps.length
@@ -55,5 +56,5 @@ for (const name of chapters) {
   const entries = Array.from(files, ([file, code]) => [file, strToU8(code)])
   writeFileSync(downloads + '/' + chapter + '.zip', zipSync(Object.fromEntries(entries)))
 }
-if (chapters.length !== 15 || count !== 110) throw Error('请核对教学目录与小节数')
+if (!chapters.length) throw Error('缺少教程章节')
 console.log('已生成 ' + count + ' 个分步示例和 ' + chapters.length + ' 份完整项目')

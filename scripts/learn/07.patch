@@ -1,160 +1,150 @@
 ## 7.1
---- Flow.vue
-+++ Flow.vue
-@@ -65,6 +65,8 @@
- }
- function reset() {
-+  zoom.value = 1
-   pan.value = { x: 0, y: 0 }
- }
-+const zoom = ref(1)
+--- App.vue
++++ App.vue
+@@ -9,5 +9,5 @@
+ const nodes = ref<FlowNode[]>([first, { id: 'b', label: '审批', type: 'approval', reviewer: '林老师', x: 176, y: 112 },
+   { id: 'c', label: '归档', x: 44, y: 208 }])
+-const edges = ref<FlowEdge[]>([link, { id: 'bc', source: 'b', target: 'c' }])
++const edges = ref<FlowEdge[]>([link, { id: 'bc', type: 'pass', label: '通过', source: 'b', target: 'c' }])
  </script>
 
-@@ -77,8 +79,9 @@
-     <span style="min-width: 82px">{{ Math.round(pan.x) }}, {{ Math.round(pan.y) }}</span>
-     <button @click="reset">复位</button>
-+    <button @click="zoom = zoom === 1 ? 2 : 1">{{ zoom.toFixed(2) }} ×</button>
+--- ApprovalEdge.vue
++++ ApprovalEdge.vue
+@@ -0,0 +1,11 @@
++<script setup lang="ts">
++defineOptions({ inheritAttrs: false })
++defineProps<{ d: string, selected: boolean }>()
++import BaseEdge from './BaseEdge.vue'
++</script>
++<template>
++  <BaseEdge v-bind="$attrs" :d="d" :selected="selected" class="pass" />
++</template>
++<style scoped>
++.pass :deep(.edge) { stroke: #05856c; stroke-dasharray: 6 4; }
++</style>
+--- BaseEdge.vue
++++ BaseEdge.vue
+@@ -0,0 +1,15 @@
++<script setup lang="ts">
++defineEmits<{ pointerdown: [event: PointerEvent], dblclick: [event: MouseEvent] }>()
++defineProps<{ d: string, selected: boolean }>()
++</script>
++
++<template>
++  <g @pointerdown="$emit('pointerdown', $event)" @dblclick="$emit('dblclick', $event)">
++    <path class="edge" :class="{ selected }" :d="d" />
++  </g>
++</template>
++
++<style scoped>
++.edge { fill: none; stroke: #7264da; stroke-width: 2; pointer-events: stroke; cursor: pointer; }
++.selected { stroke: #dc5c27; stroke-width: 4; }
++</style>
+--- Flow.vue
++++ Flow.vue
+@@ -253,8 +253,9 @@
+   return heights.value[n.id] ?? 42
+ }
+-function toggleType() {
+-  if (locked.value) return
+-  nodes.value = nodes.value.map(n => n.id === 'b'
+-    ? { ...n, type: n.type ? undefined : 'approval' } : n)
++import BaseEdge from './BaseEdge.vue'
++import ApprovalEdge from './ApprovalEdge.vue'
++const edgeTypes: Record<string, Component> = { pass: ApprovalEdge }
++function lineComponent(edge: FlowEdge) {
++  return edge.type && Object.hasOwn(edgeTypes, edge.type) ? edgeTypes[edge.type] : BaseEdge
+ }
+ </script>
+@@ -269,5 +270,4 @@
+     <button @click="locked = !locked">{{ locked ? '解锁' : '只读' }}</button>
+     <button @click="selectable = !selectable; picked = []; links = []">{{ selectable ? '关闭选择' : '开启选择' }}</button>
+-    <button @click="toggleType">切换审批类型</button>
    </header>
-   <div ref="board" class="board" @pointerdown.self="beginPan" @pointermove="movePan" @pointerup="stopPan" @pointercancel="stopPan"
-     @lostpointercapture="stopPan" @click.self="!moved && (status = '空白点击')" :class="{ guides }">
--    <div class="world" :style="{ transform: `translate(${pan.x}px, ${pan.y}px)` }">
-+    <div class="world" :style="{ transform: `translate(${pan.x}px, ${pan.y}px) scale(${zoom})` }">
+   <div ref="board" class="board" tabindex="0" @keydown.delete.self.prevent="remove" @wheel.prevent="wheel" @pointerdown.self="beginPan" @pointermove="movePan($event); inspect($event)" @pointerup="stopPan($event); finish($event)" @pointercancel="stopPan($event); finish($event)"
+@@ -276,5 +276,5 @@
        <svg class="wires">
          <g v-for="line in lines" :key="line.edge.id">
+-          <path :d="path(line.start, line.end)" class="edge" :class="{ selected: links.includes(line.edge.id) }"
++          <component :is="lineComponent(line.edge)" :d="path(line.start, line.end)" :selected="links.includes(line.edge.id)"
+             @pointerdown.stop="choose($event, line.edge.id, true)" />
+         </g>
+--- types.ts
++++ types.ts
+@@ -16,4 +16,6 @@
+ }
+ export interface FlowEdge extends Connection {
++  type?: string
++  label?: string
+   id: string
+ }
 ## 7.2
---- Flow.vue
-+++ Flow.vue
-@@ -69,4 +69,12 @@
- }
- const zoom = ref(1)
-+function local(e: MouseEvent) {
-+  const el = board.value!
-+  const rect = el.getBoundingClientRect()
-+  return { x: e.clientX - rect.left - el.clientLeft, y: e.clientY - rect.top - el.clientTop }
-+}
-+function inspect(e: PointerEvent) {
-+  if (!drag && !hand) status.value = '窗口 ' + e.clientX + ' / 容器 ' + local(e).x
-+}
+--- ApprovalEdge.vue
++++ ApprovalEdge.vue
+@@ -1,9 +1,9 @@
+ <script setup lang="ts">
+ defineOptions({ inheritAttrs: false })
+-defineProps<{ d: string, selected: boolean }>()
++defineProps<{ d: string, selected: boolean, label?: string, x: number, y: number }>()
+ import BaseEdge from './BaseEdge.vue'
+ </script>
+ <template>
+-  <BaseEdge v-bind="$attrs" :d="d" :selected="selected" class="pass" />
++  <BaseEdge v-bind="$attrs" :d="d" :selected="selected" :x="x" :y="y" :label="label" class="pass" />
+ </template>
+ <style scoped>
+--- BaseEdge.vue
++++ BaseEdge.vue
+@@ -1,5 +1,5 @@
+ <script setup lang="ts">
+ defineEmits<{ pointerdown: [event: PointerEvent], dblclick: [event: MouseEvent] }>()
+-defineProps<{ d: string, selected: boolean }>()
++defineProps<{ d: string, selected: boolean, label?: string, x: number, y: number }>()
  </script>
 
-@@ -81,5 +89,5 @@
-     <button @click="zoom = zoom === 1 ? 2 : 1">{{ zoom.toFixed(2) }} ×</button>
-   </header>
--  <div ref="board" class="board" @pointerdown.self="beginPan" @pointermove="movePan" @pointerup="stopPan" @pointercancel="stopPan"
-+  <div ref="board" class="board" @pointerdown.self="beginPan" @pointermove="movePan($event); inspect($event)" @pointerup="stopPan" @pointercancel="stopPan"
-     @lostpointercapture="stopPan" @click.self="!moved && (status = '空白点击')" :class="{ guides }">
-     <div class="world" :style="{ transform: `translate(${pan.x}px, ${pan.y}px) scale(${zoom})` }">
+@@ -7,4 +7,5 @@
+   <g @pointerdown="$emit('pointerdown', $event)" @dblclick="$emit('dblclick', $event)">
+     <path class="edge" :class="{ selected }" :d="d" />
++    <text v-if="label" :x="x" :y="y - 6" fill="#126354" text-anchor="middle">{{ label }}</text>
+   </g>
+ </template>
+--- Flow.vue
++++ Flow.vue
+@@ -276,5 +276,6 @@
+       <svg class="wires">
+         <g v-for="line in lines" :key="line.edge.id">
+-          <component :is="lineComponent(line.edge)" :d="path(line.start, line.end)" :selected="links.includes(line.edge.id)"
++          <component :is="lineComponent(line.edge)" :label="line.edge.label"
++            :x="(line.start.x + line.end.x) / 2" :y="(line.start.y + line.end.y) / 2" :d="path(line.start, line.end)" :selected="links.includes(line.edge.id)"
+             @pointerdown.stop="choose($event, line.edge.id, true)" />
+         </g>
+@@ -317,3 +318,4 @@
+ .wires .selected { stroke: #dc5c27; stroke-width: 4; }
+ .body { font-size: 12px; text-align: center; }
++.wires text { fill: #116650; font-size: 12px; }
+ </style>
 ## 7.3
+--- ApprovalEdge.vue
++++ ApprovalEdge.vue
+@@ -8,4 +8,4 @@
+ </template>
+ <style scoped>
+-.pass :deep(.edge) { stroke: #05856c; stroke-dasharray: 6 4; }
++.pass :deep(.edge:not(.selected)) { stroke: #05856c; stroke-dasharray: 6 4; }
+ </style>
+--- BaseEdge.vue
++++ BaseEdge.vue
+@@ -7,4 +7,5 @@
+   <g @pointerdown="$emit('pointerdown', $event)" @dblclick="$emit('dblclick', $event)">
+     <path class="edge" :class="{ selected }" :d="d" />
++    <path :d="d" fill="none" stroke="transparent" stroke-width="16" pointer-events="stroke" cursor="pointer" />
+     <text v-if="label" :x="x" :y="y - 6" fill="#126354" text-anchor="middle">{{ label }}</text>
+   </g>
 --- Flow.vue
 +++ Flow.vue
-@@ -75,6 +75,10 @@
- }
- function inspect(e: PointerEvent) {
--  if (!drag && !hand) status.value = '窗口 ' + e.clientX + ' / 容器 ' + local(e).x
-+  if (!drag && !hand) status.value = '局部 ' + local(e).x.toFixed() + ' / 画布 ' + world(e).x.toFixed(1)
- }
-+function world(e: MouseEvent) {
-+  const p = local(e)
-+  return { x: (p.x - pan.value.x) / zoom.value, y: (p.y - pan.value.y) / zoom.value }
-+}
- </script>
-
-## 7.4
---- Flow.vue
-+++ Flow.vue
-@@ -81,4 +81,11 @@
-   return { x: (p.x - pan.value.x) / zoom.value, y: (p.y - pan.value.y) / zoom.value }
- }
-+function wheel(e: WheelEvent) {
-+  if (drag || hand) return
-+  const unit = e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? board.value!.clientHeight : 1
-+  const factor = Math.exp(-e.deltaY * unit * 0.002)
-+  const next = Math.max(0.5, Math.min(2, zoom.value * factor))
-+  zoom.value = next
-+}
- </script>
-
-@@ -93,5 +100,5 @@
-     <button @click="zoom = zoom === 1 ? 2 : 1">{{ zoom.toFixed(2) }} ×</button>
-   </header>
--  <div ref="board" class="board" @pointerdown.self="beginPan" @pointermove="movePan($event); inspect($event)" @pointerup="stopPan" @pointercancel="stopPan"
-+  <div ref="board" class="board" @wheel.prevent="wheel" @pointerdown.self="beginPan" @pointermove="movePan($event); inspect($event)" @pointerup="stopPan" @pointercancel="stopPan"
-     @lostpointercapture="stopPan" @click.self="!moved && (status = '空白点击')" :class="{ guides }">
-     <div class="world" :style="{ transform: `translate(${pan.x}px, ${pan.y}px) scale(${zoom})` }">
-## 7.5
---- Flow.vue
-+++ Flow.vue
-@@ -86,4 +86,7 @@
-   const factor = Math.exp(-e.deltaY * unit * 0.002)
-   const next = Math.max(0.5, Math.min(2, zoom.value * factor))
-+  const p = world(e)
-+  pan.value.x += p.x * (zoom.value - next)
-+  pan.value.y += p.y * (zoom.value - next)
-   zoom.value = next
- }
-## 7.6
---- Flow.vue
-+++ Flow.vue
-@@ -25,6 +25,6 @@
- function move(e: PointerEvent) {
-   if (!drag || e.pointerId !== drag.pointer) return
--  const dx = e.clientX - drag.left
--  const dy = e.clientY - drag.top
-+  const dx = (e.clientX - drag.left) / zoom.value
-+  const dy = (e.clientY - drag.top) / zoom.value
-   const w = board.value!.clientWidth
-   const h = board.value!.clientHeight
-## 7.7
---- Flow.vue
-+++ Flow.vue
-@@ -27,8 +27,7 @@
-   const dx = (e.clientX - drag.left) / zoom.value
-   const dy = (e.clientY - drag.top) / zoom.value
--  const w = board.value!.clientWidth
--  const h = board.value!.clientHeight
--  const x = bounded.value ? Math.max(0, Math.min(w - 84, drag.x + dx)) : drag.x + dx
--  const y = bounded.value ? Math.max(0, Math.min(h - 42, drag.y + dy)) : drag.y + dy
-+  const { left, top, right, bottom } = visible()
-+  const x = bounded.value ? Math.max(left, Math.min(right - 84, drag.x + dx)) : drag.x + dx
-+  const y = bounded.value ? Math.max(top, Math.min(bottom - 42, drag.y + dy)) : drag.y + dy
-   const id = drag.id
-   nodes.value = nodes.value.map(n => n.id === id ? { ...n, x, y } : n)
-@@ -91,4 +90,13 @@
-   zoom.value = next
- }
-+function visible() {
-+  const el = board.value!
-+  const z = zoom.value
-+  return {
-+    left: -pan.value.x / z, top: -pan.value.y / z,
-+    right: (el.clientWidth - pan.value.x) / z,
-+    bottom: (el.clientHeight - pan.value.y) / z,
-+  }
-+}
- </script>
-
-## 7.8
---- Flow.vue
-+++ Flow.vue
-@@ -99,4 +99,15 @@
-   }
- }
-+function fit() {
-+  const list = nodes.value
-+  if (!list.length) return reset()
-+  const x = Math.min(...list.map(n => n.x))
-+  const y = Math.min(...list.map(n => n.y))
-+  const w = Math.max(...list.map(n => n.x + 84)) - x
-+  const h = Math.max(...list.map(n => n.y + 42)) - y
-+  const el = board.value!
-+  const z = zoom.value = Math.max(0.5, Math.min(2, (el.clientWidth - 32) / w, (el.clientHeight - 32) / h))
-+  pan.value = { x: (el.clientWidth - w * z) / 2 - x * z, y: (el.clientHeight - h * z) / 2 - y * z }
-+}
- </script>
-
-@@ -110,4 +121,5 @@
-     <button @click="reset">复位</button>
-     <button @click="zoom = zoom === 1 ? 2 : 1">{{ zoom.toFixed(2) }} ×</button>
-+    <button @click="fit">适配</button>
-   </header>
-   <div ref="board" class="board" @wheel.prevent="wheel" @pointerdown.self="beginPan" @pointermove="movePan($event); inspect($event)" @pointerup="stopPan" @pointercancel="stopPan"
+@@ -278,4 +278,5 @@
+           <component :is="lineComponent(line.edge)" :label="line.edge.label"
+             :x="(line.start.x + line.end.x) / 2" :y="(line.start.y + line.end.y) / 2" :d="path(line.start, line.end)" :selected="links.includes(line.edge.id)"
++            @dblclick.stop="status = '双击 ' + line.edge.id"
+             @pointerdown.stop="choose($event, line.edge.id, true)" />
+         </g>

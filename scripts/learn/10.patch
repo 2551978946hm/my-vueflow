@@ -1,312 +1,707 @@
 ## 10.1
 --- App.vue
 +++ App.vue
-@@ -7,5 +7,5 @@
- const first: FlowNode = { id: 'a', label: '提交', x: 24, y: 40 }
- const link: FlowEdge = { id: 'ab', source: 'a', target: 'b' }
--const nodes = ref<FlowNode[]>([first, { id: 'b', label: '审批', x: 176, y: 112 },
-+const nodes = ref<FlowNode[]>([first, { id: 'b', label: '审批', type: 'approval', reviewer: '林老师', x: 176, y: 112 },
-   { id: 'c', label: '归档', x: 44, y: 208 }])
- const edges = ref<FlowEdge[]>([link, { id: 'bc', source: 'b', target: 'c' }])
---- Flow.vue
-+++ Flow.vue
-@@ -232,4 +232,5 @@
-     <button @click="locked = !locked">{{ locked ? '解锁' : '只读' }}</button>
-     <button @click="selectable = !selectable; picked = []; links = []">{{ selectable ? '关闭选择' : '开启选择' }}</button>
-+    <span>审批人 {{ byId.get('b')?.reviewer }}</span>
-   </header>
-   <div ref="board" class="board" tabindex="0" @keydown.delete.self.prevent="remove" @wheel.prevent="wheel" @pointerdown.self="beginPan" @pointermove="movePan($event); inspect($event)" @pointerup="stopPan($event); finish($event)" @pointercancel="stopPan($event); finish($event)"
---- types.ts
-+++ types.ts
-@@ -6,4 +6,6 @@
-   id: string
-   label: string
-+  type?: string
-+  reviewer?: string
+@@ -14,4 +14,7 @@
+   events.value = [name + ' · ' + detail, ...events.value].slice(0, 4)
  }
- export interface Connection {
-## 10.2
++const second = ref(false)
++const otherNodes = ref(nodes.value.map(n => ({ ...n })))
++const otherEdges = ref(edges.value.map(e => ({ ...e })))
+ </script>
+
+@@ -20,4 +23,6 @@
+     <Flow @report="log" v-model:nodes="nodes" v-model:edges="edges" />
+     <div aria-live="polite">{{ events.join(' ｜ ') }}</div>
++    <button @click="second = !second">{{ second ? '卸载副图' : '挂载副图' }}</button>
++    <Flow v-if="second" v-model:nodes="otherNodes" v-model:edges="otherEdges" />
+     <small>{{ nodes.length }} 个节点 · {{ edges.length }} 条边</small>
+   </div>
 --- Flow.vue
 +++ Flow.vue
-@@ -215,4 +215,10 @@
- const locked = ref(false)
- const selectable = ref(true)
+@@ -2,17 +2,32 @@
+ import { computed, ref } from 'vue'
+ import type { FlowNode, FlowEdge } from './types'
++import { useFlowState } from './useFlowState'
++import { useDimensions } from './useDimensions'
++import { useViewport } from './useViewport'
++import DefaultNode from './DefaultNode.vue'
++import { useLayout } from './useLayout'
++import { path, key } from './geometry'
++import type { Point } from './types'
 +import ApprovalNode from './ApprovalNode.vue'
 +import type { Component } from 'vue'
-+const nodeTypes: Record<string, Component> = { approval: ApprovalNode }
-+function renderer(n: FlowNode) {
-+  return n.type && Object.hasOwn(nodeTypes, n.type) ? nodeTypes[n.type] : DefaultNode
-+}
- </script>
-
-@@ -250,5 +256,5 @@
-         <i class="socket in" :data-in="node.id" @pointerdown.stop />
-         <i class="socket out" @pointerdown.stop="connect($event, node)" />
--        <DefaultNode :label="node.label" />
-+        <component :is="renderer(node)" :label="node.label" :reviewer="node.reviewer" />
-       </div>
-     </div>
---- ApprovalNode.vue
-+++ ApprovalNode.vue
-@@ -0,0 +1,6 @@
-+<script setup lang="ts">
-+defineProps<{ label: string, reviewer?: string }>()
-+</script>
-+<template>
-+  <strong style="display:block;color:#087462">{{ label }} · {{ reviewer }}</strong>
-+</template>
-## 10.3
---- Flow.vue
-+++ Flow.vue
-@@ -221,4 +221,5 @@
++import NodeContent from './NodeContent.vue'
++import Handle from './Handle.vue'
++import BaseEdge from './BaseEdge.vue'
++import ApprovalEdge from './ApprovalEdge.vue'
++import MiniMap from './MiniMap.vue'
++import { provide } from 'vue'
++import { flowKey } from './context'
++import { useHooks } from './useHooks'
++import { useSelection } from './useSelection'
++
+ const nodes = defineModel<FlowNode[]>('nodes', { required: true })
++const state = useFlowState(nodes)
++const { picked, links, locked, selectable, board, bounded, ports, byId, status } = state
++const { nodeHeight, vMeasure } = useDimensions()
++const { pan, zoom, local, world, visible, fit, reset } = useViewport(nodes, board, nodeHeight)
+ const guides = ref(true)
+-import DefaultNode from './DefaultNode.vue'
+ const edges = defineModel<FlowEdge[]>('edges', { required: true })
+-const byId = computed(() => new Map(nodes.value.map(n => [n.id, n])))
+-import { port, path } from './geometry'
+-const lines = computed(() => edges.value.flatMap(edge => {
+-  const a = byId.value.get(edge.source)
+-  const b = byId.value.get(edge.target)
+-  if (!a || !b || !ports.value.has(a.id + ':' + (edge.sourceHandle ?? 'out'))) return []
+-  return [{ edge, start: outlet(a, edge.sourceHandle), end: { ...port(b, 'in'), y: b.y + nodeHeight(b) / 2 } }]
+-}))
+-const status = ref('等待按下')
++const { lines, outputs, offset, outlet } = useLayout(edges, state, nodeHeight)
++
+ let origins: FlowNode[] = []
+ let drag: { id: string, pointer: number, left: number, top: number, x: number, y: number } | null = null
+@@ -63,7 +78,7 @@
+   status.value = e.type
+ }
+-const board = ref<HTMLElement>()
+-const bounded = ref(true)
+-const pan = ref({ x: 0, y: 0 })
++
++
++
+ let moved = false
+ let hand: { pointer: number, x: number, y: number } | null = null
+@@ -106,14 +121,4 @@
+   pan.value = { x: e.clientX - hand.x, y: e.clientY - hand.y }
+ }
+-function reset() {
+-  zoom.value = 1
+-  pan.value = { x: 0, y: 0 }
+-}
+-const zoom = ref(1)
+-function local(e: MouseEvent) {
+-  const el = board.value!
+-  const rect = el.getBoundingClientRect()
+-  return { x: e.clientX - rect.left - el.clientLeft, y: e.clientY - rect.top - el.clientTop }
+-}
+ function inspect(e: PointerEvent) {
+   if (draft.value?.pointer === e.pointerId) {
+@@ -122,8 +127,4 @@
+   }
+   if (!drag && !hand) status.value = '局部 ' + local(e).x.toFixed() + ' / 画布 ' + world(e).x.toFixed(1)
+-}
+-function world(e: MouseEvent) {
+-  const p = local(e)
+-  return { x: (p.x - pan.value.x) / zoom.value, y: (p.y - pan.value.y) / zoom.value }
+ }
+ function wheel(e: WheelEvent) {
+@@ -137,25 +138,4 @@
+   zoom.value = next
+ }
+-function visible() {
+-  const el = board.value
+-  if (!el) return { left: 0, top: 0, right: 400, bottom: 300 }
+-  const z = zoom.value
+-  return {
+-    left: -pan.value.x / z, top: -pan.value.y / z,
+-    right: (size.value.w - pan.value.x) / z,
+-    bottom: (size.value.h - pan.value.y) / z,
+-  }
+-}
+-function fit() {
+-  const list = nodes.value
+-  if (!list.length) return reset()
+-  const x = Math.min(...list.map(n => n.x))
+-  const y = Math.min(...list.map(n => n.y))
+-  const w = Math.max(...list.map(n => n.x + 84)) - x
+-  const h = Math.max(...list.map(n => n.y + nodeHeight(n))) - y
+-  const el = board.value!
+-  const z = zoom.value = Math.max(0.5, Math.min(2, (el.clientWidth - 32) / w, (el.clientHeight - 32) / h))
+-  pan.value = { x: (el.clientWidth - w * z) / 2 - x * z, y: (el.clientHeight - h * z) / 2 - y * z }
+-}
+ const draft = ref<{ from: string, handle: string, pointer: number, point: { x: number, y: number } } | null>(null)
+ function connect(e: PointerEvent, node: FlowNode, handle: string) {
+@@ -210,23 +190,4 @@
+   return d && n ? path(outlet(n, d.handle), d.point) : ''
+ })
+-function key(edge: FlowEdge) {
+-  return JSON.stringify([edge.source, edge.sourceHandle ?? 'out', edge.target, edge.targetHandle ?? 'in'])
+-}
+-const picked = ref<string[]>([])
+-const links = ref<string[]>([])
+-function choose(e: PointerEvent, id: string, edge = false) {
+-  if (!edge && !beforeSelect(id)) return
+-  board.value?.focus({ preventScroll: true })
+-  if (!selectable.value) return
+-  if (e.ctrlKey || e.metaKey) {
+-    const list = edge ? links : picked
+-    list.value = list.value.includes(id) ? list.value.filter(v => v !== id) : [...list.value, id]
+-    return
+-  }
+-  emit('report', '选择', id)
+-  picked.value = edge ? [] : [id]
+-  links.value = edge ? [id] : []
+-}
+-import type { Point } from './types'
+ const box = ref<{ pointer: number, a: Point, b: Point } | null>(null)
+ const rect = computed(() => {
+@@ -251,99 +212,21 @@
+   picked.value = []
+ }
+-const locked = ref(false)
+-const selectable = ref(true)
+-import ApprovalNode from './ApprovalNode.vue'
+-import type { Component } from 'vue'
++
++
+ const nodeTypes: Record<string, Component> = { approval: ApprovalNode }
+ function renderer(n: FlowNode) {
    return n.type && Object.hasOwn(nodeTypes, n.type) ? nodeTypes[n.type] : DefaultNode
  }
-+import NodeContent from './NodeContent.vue'
- </script>
-
-@@ -256,5 +257,7 @@
-         <i class="socket in" :data-in="node.id" @pointerdown.stop />
-         <i class="socket out" @pointerdown.stop="connect($event, node)" />
--        <component :is="renderer(node)" :label="node.label" :reviewer="node.reviewer" />
-+        <NodeContent>
-+          <component :is="renderer(node)" :label="node.label" :reviewer="node.reviewer" />
-+        </NodeContent>
-       </div>
-     </div>
-@@ -284,3 +287,4 @@
- .card.selected { outline: 2px solid #6049e3; background: #f0eeff; }
- .wires .selected { stroke: #dc5c27; stroke-width: 4; }
-+.body { font-size: 12px; text-align: center; }
- </style>
---- NodeContent.vue
-+++ NodeContent.vue
-@@ -0,0 +1,3 @@
-+<template>
-+  <div class="body"><slot /></div>
-+</template>
-## 10.4
---- Flow.vue
-+++ Flow.vue
-@@ -222,4 +222,6 @@
+-import NodeContent from './NodeContent.vue'
+-import Handle from './Handle.vue'
+-const ports = ref(new Set<string>())
+-function outputs(n: FlowNode) {
+-  return n.type === 'approval' ? ['out', 'back'] : ['out']
+-}
+-function offset(n: FlowNode, id: string) {
+-  return outputs(n).length === 1 ? 0.5 : id === 'back' ? 0.75 : 0.25
+-}
+-function outlet(n: FlowNode, id = 'out') {
+-  return { x: n.x + 84, y: n.y + nodeHeight(n) * offset(n, id) }
+-}
+-import type { ObjectDirective } from 'vue'
+-const heights = ref<Record<string, number>>({})
+-const observers = new WeakMap<HTMLElement, ResizeObserver>()
+-const vMeasure: ObjectDirective<HTMLElement> = {
+-  mounted(el) {
+-    const observer = new ResizeObserver(() => {
+-      heights.value[el.dataset.id!] = el.offsetHeight
+-    })
+-    observers.set(el, observer)
+-    observer.observe(el)
+-  },
+-  unmounted(el) {
+-    observers.get(el)?.disconnect()
+-    delete heights.value[el.dataset.id!]
+-  },
+-}
+-function nodeHeight(n: FlowNode) {
+-  return heights.value[n.id] ?? 42
+-}
+-import BaseEdge from './BaseEdge.vue'
+-import ApprovalEdge from './ApprovalEdge.vue'
++
+ const edgeTypes: Record<string, Component> = { pass: ApprovalEdge }
+ function lineComponent(edge: FlowEdge) {
+   return edge.type && Object.hasOwn(edgeTypes, edge.type) ? edgeTypes[edge.type] : BaseEdge
  }
- import NodeContent from './NodeContent.vue'
-+import Handle from './Handle.vue'
-+const ports = ref(new Set<string>())
+-import MiniMap from './MiniMap.vue'
+-import { provide } from 'vue'
+-import { flowKey } from './context'
+ provide(flowKey, { nodes, picked, nodeHeight, visible })
+-import { onMounted, onBeforeUnmount } from 'vue'
+-const size = ref({ w: 400, h: 300 })
+-let resize: ResizeObserver
+-onMounted(() => {
+-  const el = board.value!
+-  resize = new ResizeObserver(() => {
+-    size.value = { w: el.clientWidth, h: el.clientHeight }
+-  })
+-  resize.observe(el)
+-})
+-onBeforeUnmount(() => resize?.disconnect())
+ const emit = defineEmits<{ report: [name: string, detail: string] }>()
+-const protect = ref(false)
+-function beforeSelect(id: string) {
+-  return !protect.value || id !== 'a'
+-}
+-const pending = ref(false)
+-const allow = ref(true)
+-async function beforeDelete() {
+-  await new Promise(resolve => setTimeout(resolve, 900))
+-  return allow.value
+-}
+-async function beforeConnect(edge: FlowEdge) {
+-  return edge.source !== edge.target && await beforeDelete()
+-}
+-const delayDrag = ref(false)
+ let ready = true
+-async function beforeDrag() {
+-  return beforeDelete()
+-}
+-const fail = ref(false)
+-async function check(job: () => Promise<boolean>) {
+-  const version = revision
+-  try {
+-    if (fail.value) throw Error('模拟网络异常')
+-    const ok = await job()
+-    return version === revision && ok
+-  } catch {
+-    emit('report', '异常', '已取消')
+-    return false
+-  }
+-}
+-import { watch } from 'vue'
+-let revision = 0
+-watch([nodes, edges, picked, links, locked], () => { revision++ }, { deep: true, flush: 'sync' })
+-onBeforeUnmount(() => { revision++ })
++const { protect, pending, allow, delayDrag, fail, beforeSelect, beforeDelete, beforeConnect, beforeDrag, check } =
++  useHooks(nodes, edges, state, emit)
++const { choose } = useSelection(state, beforeSelect, emit)
  </script>
 
-@@ -240,4 +242,5 @@
-     <button @click="selectable = !selectable; picked = []; links = []">{{ selectable ? '关闭选择' : '开启选择' }}</button>
-     <span>审批人 {{ byId.get('b')?.reviewer }}</span>
-+    <span>{{ ports.size }} 个出口</span>
+@@ -356,11 +239,6 @@
+     <button @click="remove">删除选中</button>
+     <button @click="locked = !locked">{{ locked ? '解锁' : '只读' }}</button>
+-    <button @click="selectable = !selectable; picked = []; links = []">{{ selectable ? '关闭选择' : '开启选择' }}</button>
+-    <label><input type="checkbox" v-model="protect" />保护提交</label>
+     <label><input type="checkbox" v-model="allow" />允许操作</label>
+     <span v-if="pending">正在确认…</span>
+-    <label><input type="checkbox" v-model="delayDrag" />延迟拖动</label>
+-    <label><input type="checkbox" v-model="fail" />模拟异常</label>
+-    <button @click="nodes = [...nodes]">模拟刷新</button>
    </header>
    <div ref="board" class="board" tabindex="0" @keydown.delete.self.prevent="remove" @wheel.prevent="wheel" @pointerdown.self="beginPan" @pointermove="movePan($event); inspect($event)" @pointerup="stopPan($event); finish($event)" @pointercancel="stopPan($event); finish($event)"
-@@ -256,6 +259,7 @@
-         :style="{ left: node.x + 'px', top: node.y + 'px' }">
-         <i class="socket in" :data-in="node.id" @pointerdown.stop />
--        <i class="socket out" @pointerdown.stop="connect($event, node)" />
-         <NodeContent>
-+          <Handle :name="node.id + ':out'" @register="ports.add($event)" @unregister="ports.delete($event)"
-+            @pointerdown.stop="connect($event, node)" />
-           <component :is="renderer(node)" :label="node.label" :reviewer="node.reviewer" />
-         </NodeContent>
---- Handle.vue
-+++ Handle.vue
-@@ -0,0 +1,10 @@
-+<script setup lang="ts">
-+import { onMounted, onUnmounted } from 'vue'
-+const props = defineProps<{ name: string, title?: string }>()
-+const emit = defineEmits<{ pointerdown: [event: PointerEvent], register: [name: string], unregister: [name: string] }>()
-+onMounted(() => emit('register', props.name))
-+onUnmounted(() => emit('unregister', props.name))
-+</script>
-+<template>
-+  <i class="socket out" :title="title" @pointerdown="emit('pointerdown', $event)" />
-+</template>
-## 10.5
---- Flow.vue
-+++ Flow.vue
-@@ -12,5 +12,5 @@
-   const b = byId.value.get(edge.target)
-   if (!a || !b) return []
--  return [{ edge, start: port(a, 'out'), end: port(b, 'in') }]
-+  return [{ edge, start: outlet(a, edge.sourceHandle), end: port(b, 'in') }]
- }))
- const status = ref('等待按下')
-@@ -144,14 +144,15 @@
-   pan.value = { x: (el.clientWidth - w * z) / 2 - x * z, y: (el.clientHeight - h * z) / 2 - y * z }
+--- geometry.ts
++++ geometry.ts
+@@ -4,7 +4,11 @@
  }
--const draft = ref<{ from: string, pointer: number, point: { x: number, y: number } } | null>(null)
--function connect(e: PointerEvent, node: FlowNode) {
-+const draft = ref<{ from: string, handle: string, pointer: number, point: { x: number, y: number } } | null>(null)
-+function connect(e: PointerEvent, node: FlowNode, handle: string) {
-   if (locked.value || box.value || draft.value || drag || hand || e.button !== 0) return
-   board.value!.setPointerCapture(e.pointerId)
-   moved = true
--  draft.value = { from: node.id, pointer: e.pointerId, point: world(e) }
-+  draft.value = { from: node.id, handle, pointer: e.pointerId, point: world(e) }
-   status.value = '从 ' + node.label + ' 出发'
- }
- function finish(e: PointerEvent) {
-   if (draft.value?.pointer !== e.pointerId) return
-+  const sourceHandle = draft.value.handle
-   const source = draft.value.from
-   draft.value = null
-@@ -167,5 +168,5 @@
-     return
-   }
--  const edge = { id: crypto.randomUUID(), source, target, sourceHandle: 'out', targetHandle: 'in' }
-+  const edge = { id: crypto.randomUUID(), source, target, sourceHandle, targetHandle: 'in' }
-   if (edges.value.some(item => key(item) === key(edge))) {
-     status.value = '连接已存在'
-@@ -178,5 +179,5 @@
-   const d = draft.value
-   const n = d && byId.value.get(d.from)
--  return d && n ? path(port(n, 'out'), d.point) : ''
-+  return d && n ? path(outlet(n, d.handle), d.point) : ''
- })
- function key(edge: FlowEdge) {
-@@ -224,4 +225,13 @@
- import Handle from './Handle.vue'
- const ports = ref(new Set<string>())
-+function outputs(n: FlowNode) {
-+  return n.type === 'approval' ? ['out', 'back'] : ['out']
-+}
-+function offset(n: FlowNode, id: string) {
-+  return outputs(n).length === 1 ? 0.5 : id === 'back' ? 0.75 : 0.25
-+}
-+function outlet(n: FlowNode, id = 'out') {
-+  return { x: n.x + 84, y: n.y + 42 * offset(n, id) }
-+}
- </script>
 
-@@ -260,6 +270,7 @@
-         <i class="socket in" :data-in="node.id" @pointerdown.stop />
-         <NodeContent>
--          <Handle :name="node.id + ':out'" @register="ports.add($event)" @unregister="ports.delete($event)"
--            @pointerdown.stop="connect($event, node)" />
-+          <Handle v-for="id in outputs(node)" :key="id" :name="node.id + ':' + id"
-+            :style="{ top: offset(node, id) * 100 + '%' }" :title="id === 'back' ? '退回' : '通过'" @register="ports.add($event)" @unregister="ports.delete($event)"
-+            @pointerdown.stop="connect($event, node, id)" />
-           <component :is="renderer(node)" :label="node.label" :reviewer="node.reviewer" />
-         </NodeContent>
-## 10.6
---- Flow.vue
-+++ Flow.vue
-@@ -265,7 +265,7 @@
-         <rect v-if="rect" v-bind="rect" fill="#7365ff22" stroke="#7365ff" />
-       </svg>
--      <div v-for="node in nodes" :key="node.id" class="card" :class="{ selected: picked.includes(node.id) }" @pointerdown="start($event, node)" @pointermove="move" @pointerup="end"
-+      <div v-for="node in nodes" :key="node.id" class="card" :data-id="node.id" :class="{ selected: picked.includes(node.id) }" @pointerdown="start($event, node)" @pointermove="move" @pointerup="end"
-         @pointercancel="end" @lostpointercapture="end"
--        :style="{ left: node.x + 'px', top: node.y + 'px' }">
-+        :style="{ height: node.type === 'approval' ? 'auto' : '42px', minHeight: '42px', left: node.x + 'px', top: node.y + 'px' }">
-         <i class="socket in" :data-in="node.id" @pointerdown.stop />
-         <NodeContent>
---- ApprovalNode.vue
-+++ ApprovalNode.vue
-@@ -1,6 +1,10 @@
- <script setup lang="ts">
-+import { ref } from 'vue'
-+const open = ref(false)
- defineProps<{ label: string, reviewer?: string }>()
- </script>
- <template>
-   <strong style="display:block;color:#087462">{{ label }} · {{ reviewer }}</strong>
-+  <button @pointerdown.stop @click.stop="open = !open">{{ open ? '收起' : '展开' }}</button>
-+  <div v-if="open">需要补充请假时间<br>以及交接说明</div>
- </template>
-## 10.7
---- Flow.vue
-+++ Flow.vue
-@@ -12,5 +12,5 @@
-   const b = byId.value.get(edge.target)
-   if (!a || !b) return []
--  return [{ edge, start: outlet(a, edge.sourceHandle), end: port(b, 'in') }]
-+  return [{ edge, start: outlet(a, edge.sourceHandle), end: { ...port(b, 'in'), y: b.y + nodeHeight(b) / 2 } }]
- }))
- const status = ref('等待按下')
-@@ -36,5 +36,5 @@
-   const maxX = Math.min(...origins.map(n => right - n.x - 84))
-   const minY = Math.max(...origins.map(n => top - n.y))
--  const maxY = Math.min(...origins.map(n => bottom - n.y - 42))
-+  const maxY = Math.min(...origins.map(n => bottom - n.y - nodeHeight(n)))
-   const x = bounded.value ? Math.max(minX, Math.min(maxX, dx)) : dx
-   const y = bounded.value ? Math.max(minY, Math.min(maxY, dy)) : dy
-@@ -76,5 +76,5 @@
-       const { x, y, width, height } = rect.value
-       picked.value = nodes.value.filter(n => n.x >= x && n.y >= y &&
--        n.x + 84 <= x + width && n.y + 42 <= y + height).map(n => n.id)
-+        n.x + 84 <= x + width && n.y + nodeHeight(n) <= y + height).map(n => n.id)
-       links.value = edges.value.filter(l => picked.value.includes(l.source) &&
-         picked.value.includes(l.target)).map(l => l.id)
-@@ -139,5 +139,5 @@
-   const y = Math.min(...list.map(n => n.y))
-   const w = Math.max(...list.map(n => n.x + 84)) - x
--  const h = Math.max(...list.map(n => n.y + 42)) - y
-+  const h = Math.max(...list.map(n => n.y + nodeHeight(n))) - y
-   const el = board.value!
-   const z = zoom.value = Math.max(0.5, Math.min(2, (el.clientWidth - 32) / w, (el.clientHeight - 32) / h))
-@@ -232,6 +232,21 @@
+-import type { FlowNode, Point } from './types'
++import type { FlowNode, Point, FlowEdge } from './types'
+
+ export function port(n: FlowNode, side: 'in' | 'out'): Point {
+   return { x: n.x + (side === 'out' ? 84 : 0), y: n.y + 21 }
  }
- function outlet(n: FlowNode, id = 'out') {
--  return { x: n.x + 84, y: n.y + 42 * offset(n, id) }
-+  return { x: n.x + 84, y: n.y + nodeHeight(n) * offset(n, id) }
- }
-+import type { ObjectDirective } from 'vue'
-+const heights = ref<Record<string, number>>({})
-+const observers = new WeakMap<HTMLElement, ResizeObserver>()
-+const vMeasure: ObjectDirective<HTMLElement> = {
-+  mounted(el) {
-+    const observer = new ResizeObserver(() => {
-+      heights.value[el.dataset.id!] = el.offsetHeight
++
++export function key(edge: FlowEdge) {
++  return JSON.stringify([edge.source, edge.sourceHandle ?? 'out', edge.target, edge.targetHandle ?? 'in'])
++}
+--- useDimensions.ts
++++ useDimensions.ts
+@@ -0,0 +1,24 @@
++import { ref, type ObjectDirective } from 'vue'
++import type { FlowNode } from './types'
++
++export function useDimensions() {
++  const heights = ref<Record<string, number>>({})
++  const observers = new WeakMap<HTMLElement, ResizeObserver>()
++  const vMeasure: ObjectDirective<HTMLElement> = {
++    mounted(el) {
++      const observer = new ResizeObserver(() => {
++        heights.value[el.dataset.id!] = el.offsetHeight
++      })
++      observers.set(el, observer)
++      observer.observe(el)
++    },
++    unmounted(el) {
++      observers.get(el)?.disconnect()
++      delete heights.value[el.dataset.id!]
++    },
++  }
++  function nodeHeight(n: FlowNode) {
++    return heights.value[n.id] ?? 42
++  }
++  return { vMeasure, nodeHeight }
++}
+--- useFlowState.ts
++++ useFlowState.ts
+@@ -0,0 +1,15 @@
++import { computed, ref, type Ref } from 'vue'
++import type { FlowNode } from './types'
++
++export function useFlowState(nodes: Ref<FlowNode[]>) {
++  const picked = ref<string[]>([])
++  const links = ref<string[]>([])
++  const locked = ref(false)
++  const selectable = ref(true)
++  const board = ref<HTMLElement>()
++  const bounded = ref(true)
++  const ports = ref(new Set<string>())
++  const byId = computed(() => new Map(nodes.value.map(n => [n.id, n])))
++  const status = ref('等待按下')
++  return { picked, links, locked, selectable, board, bounded, ports, byId, status }
++}
+--- useHooks.ts
++++ useHooks.ts
+@@ -0,0 +1,41 @@
++import { ref, watch, onBeforeUnmount, type Ref } from 'vue'
++import type { FlowNode, FlowEdge } from './types'
++import type { useFlowState } from './useFlowState'
++
++export function useHooks(nodes: Ref<FlowNode[]>, edges: Ref<FlowEdge[]>,
++  state: ReturnType<typeof useFlowState>, emit: (event: 'report', name: string, detail: string) => void) {
++  const { picked, links, locked } = state
++  const protect = ref(false)
++  function beforeSelect(id: string) {
++    return !protect.value || id !== 'a'
++  }
++  const pending = ref(false)
++  const allow = ref(true)
++  async function beforeDelete() {
++    await new Promise(resolve => setTimeout(resolve, 900))
++    return allow.value
++  }
++  async function beforeConnect(edge: FlowEdge) {
++    return edge.source !== edge.target && await beforeDelete()
++  }
++  const delayDrag = ref(false)
++  async function beforeDrag() {
++    return beforeDelete()
++  }
++  const fail = ref(false)
++  async function check(job: () => Promise<boolean>) {
++    const version = revision
++    try {
++      if (fail.value) throw Error('模拟网络异常')
++      const ok = await job()
++      return version === revision && ok
++    } catch {
++      emit('report', '异常', '已取消')
++      return false
++    }
++  }
++  let revision = 0
++  watch([nodes, edges, picked, links, locked], () => { revision++ }, { deep: true, flush: 'sync' })
++  onBeforeUnmount(() => { revision++ })
++  return { protect, pending, allow, delayDrag, fail, beforeSelect, beforeDelete, beforeConnect, beforeDrag, check }
++}
+--- useLayout.ts
++++ useLayout.ts
+@@ -0,0 +1,24 @@
++import { computed, type Ref } from 'vue'
++import type { FlowEdge, FlowNode } from './types'
++import type { useFlowState } from './useFlowState'
++import { port } from './geometry'
++
++export function useLayout(edges: Ref<FlowEdge[]>, state: ReturnType<typeof useFlowState>, nodeHeight: (n: FlowNode) => number) {
++  const { byId, ports } = state
++  const lines = computed(() => edges.value.flatMap(edge => {
++    const a = byId.value.get(edge.source)
++    const b = byId.value.get(edge.target)
++    if (!a || !b || !ports.value.has(a.id + ':' + (edge.sourceHandle ?? 'out'))) return []
++    return [{ edge, start: outlet(a, edge.sourceHandle), end: { ...port(b, 'in'), y: b.y + nodeHeight(b) / 2 } }]
++  }))
++  function outputs(n: FlowNode) {
++    return n.type === 'approval' ? ['out', 'back'] : ['out']
++  }
++  function offset(n: FlowNode, id: string) {
++    return outputs(n).length === 1 ? 0.5 : id === 'back' ? 0.75 : 0.25
++  }
++  function outlet(n: FlowNode, id = 'out') {
++    return { x: n.x + 84, y: n.y + nodeHeight(n) * offset(n, id) }
++  }
++  return { lines, outputs, offset, outlet }
++}
+--- useSelection.ts
++++ useSelection.ts
+@@ -0,0 +1,20 @@
++import type { useFlowState } from './useFlowState'
++
++export function useSelection(state: ReturnType<typeof useFlowState>, beforeSelect: (id: string) => boolean,
++  emit: (event: 'report', name: string, detail: string) => void) {
++  const { board, selectable, picked, links } = state
++  function choose(e: PointerEvent, id: string, edge = false) {
++    if (!edge && !beforeSelect(id)) return
++    board.value?.focus({ preventScroll: true })
++    if (!selectable.value) return
++    if (e.ctrlKey || e.metaKey) {
++      const list = edge ? links : picked
++      list.value = list.value.includes(id) ? list.value.filter(v => v !== id) : [...list.value, id]
++      return
++    }
++    emit('report', '选择', id)
++    picked.value = edge ? [] : [id]
++    links.value = edge ? [id] : []
++  }
++  return { choose }
++}
+--- useViewport.ts
++++ useViewport.ts
+@@ -0,0 +1,53 @@
++import { ref, onMounted, onBeforeUnmount, type Ref } from 'vue'
++import type { FlowNode } from './types'
++
++export function useViewport(nodes: Ref<FlowNode[]>, board: Ref<HTMLElement | undefined>, nodeHeight: (n: FlowNode) => number) {
++  const pan = ref({ x: 0, y: 0 })
++  const zoom = ref(1)
++  function reset() {
++    zoom.value = 1
++    pan.value = { x: 0, y: 0 }
++  }
++
++  function local(e: MouseEvent) {
++    const el = board.value!
++    const rect = el.getBoundingClientRect()
++    return { x: e.clientX - rect.left - el.clientLeft, y: e.clientY - rect.top - el.clientTop }
++  }
++  function world(e: MouseEvent) {
++    const p = local(e)
++    return { x: (p.x - pan.value.x) / zoom.value, y: (p.y - pan.value.y) / zoom.value }
++  }
++  function visible() {
++    const el = board.value
++    if (!el) return { left: 0, top: 0, right: 400, bottom: 300 }
++    const z = zoom.value
++    return {
++      left: -pan.value.x / z, top: -pan.value.y / z,
++      right: (size.value.w - pan.value.x) / z,
++      bottom: (size.value.h - pan.value.y) / z,
++    }
++  }
++  function fit() {
++    const list = nodes.value
++    if (!list.length) return reset()
++    const x = Math.min(...list.map(n => n.x))
++    const y = Math.min(...list.map(n => n.y))
++    const w = Math.max(...list.map(n => n.x + 84)) - x
++    const h = Math.max(...list.map(n => n.y + nodeHeight(n))) - y
++    const el = board.value!
++    const z = zoom.value = Math.max(0.5, Math.min(2, (el.clientWidth - 32) / w, (el.clientHeight - 32) / h))
++    pan.value = { x: (el.clientWidth - w * z) / 2 - x * z, y: (el.clientHeight - h * z) / 2 - y * z }
++  }
++  const size = ref({ w: 400, h: 300 })
++  let resize: ResizeObserver
++  onMounted(() => {
++    const el = board.value!
++    resize = new ResizeObserver(() => {
++      size.value = { w: el.clientWidth, h: el.clientHeight }
 +    })
-+    observers.set(el, observer)
-+    observer.observe(el)
-+  },
++    resize.observe(el)
++  })
++  onBeforeUnmount(() => resize?.disconnect())
++  return { pan, zoom, local, world, visible, fit, reset }
 +}
-+function nodeHeight(n: FlowNode) {
-+  return heights.value[n.id] ?? 42
+## 10.2
+--- App.vue
++++ App.vue
+@@ -17,12 +17,29 @@
+ const otherNodes = ref(nodes.value.map(n => ({ ...n })))
+ const otherEdges = ref(edges.value.map(e => ({ ...e })))
++import type { FlowApi } from './api'
++const graph = ref<FlowApi>()
++async function append() {
++  const api = graph.value
++  if (!api) return
++  const added = await api.addNode({ id: 'd', x: 180, y: 225, label: '通知' })
++  const joined = added && await api.addEdge({ id: 'cd', source: 'c', target: 'd' })
++  log('先加再连', String(added) + ' / ' + String(joined))
 +}
  </script>
 
-@@ -265,5 +280,5 @@
-         <rect v-if="rect" v-bind="rect" fill="#7365ff22" stroke="#7365ff" />
-       </svg>
--      <div v-for="node in nodes" :key="node.id" class="card" :data-id="node.id" :class="{ selected: picked.includes(node.id) }" @pointerdown="start($event, node)" @pointermove="move" @pointerup="end"
-+      <div v-for="node in nodes" :key="node.id" v-measure class="card" :data-id="node.id" :class="{ selected: picked.includes(node.id) }" @pointerdown="start($event, node)" @pointermove="move" @pointerup="end"
-         @pointercancel="end" @lostpointercapture="end"
-         :style="{ height: node.type === 'approval' ? 'auto' : '42px', minHeight: '42px', left: node.x + 'px', top: node.y + 'px' }">
-## 10.8
+ <template>
+   <div class="course">
+-    <Flow @report="log" v-model:nodes="nodes" v-model:edges="edges" />
++    <Flow ref="graph" @report="log" v-model:nodes="nodes" v-model:edges="edges">
++      <template #toolbar="{ zoom }">主图 {{ Math.round(zoom * 100) }}%</template>
++    </Flow>
+     <div aria-live="polite">{{ events.join(' ｜ ') }}</div>
+     <button @click="second = !second">{{ second ? '卸载副图' : '挂载副图' }}</button>
+     <Flow v-if="second" v-model:nodes="otherNodes" v-model:edges="otherEdges" />
++    <button @click="log('读取', JSON.stringify(graph?.getNodes().map(n => n.id)))">读取主图</button>
++    <button @click="graph?.addNode({ id: 'd', x: 180, y: 225, label: '通知' })">加通知</button>
++    <button @click="graph?.updateNode('d', '已通知')">改名</button>
++    <button @click="graph?.addEdge({ id: 'cd', source: 'c', target: 'd' })">连到通知</button>
++    <button @click="graph?.removeNode('d')">删通知</button>
++    <button @click="append">先加再连</button>
+     <small>{{ nodes.length }} 个节点 · {{ edges.length }} 条边</small>
+   </div>
 --- Flow.vue
 +++ Flow.vue
-@@ -11,5 +11,5 @@
-   const a = byId.value.get(edge.source)
-   const b = byId.value.get(edge.target)
--  if (!a || !b) return []
-+  if (!a || !b || !ports.value.has(a.id + ':' + (edge.sourceHandle ?? 'out'))) return []
-   return [{ edge, start: outlet(a, edge.sourceHandle), end: { ...port(b, 'in'), y: b.y + nodeHeight(b) / 2 } }]
- }))
-@@ -245,8 +245,17 @@
-     observer.observe(el)
-   },
-+  unmounted(el) {
-+    observers.get(el)?.disconnect()
-+    delete heights.value[el.dataset.id!]
-+  },
- }
- function nodeHeight(n: FlowNode) {
-   return heights.value[n.id] ?? 42
- }
-+function toggleType() {
-+  if (locked.value) return
-+  nodes.value = nodes.value.map(n => n.id === 'b'
-+    ? { ...n, type: n.type ? undefined : 'approval' } : n)
+@@ -229,8 +229,39 @@
+   useHooks(nodes, edges, state, emit)
+ const { choose } = useSelection(state, beforeSelect, emit)
++import type { FlowApi } from './api'
++async function addNode(node: FlowNode) {
++  if (locked.value || byId.value.has(node.id)) return false
++  nodes.value = [...nodes.value, { ...node }]
++  return true
 +}
++async function updateNode(id: string, label: string) {
++  if (locked.value || !byId.value.has(id)) return false
++  nodes.value = nodes.value.map(n => n.id === id ? { ...n, label } : n)
++  return true
++}
++async function addEdge(edge: FlowEdge) {
++  if (locked.value || pending.value || !await check(() => beforeConnect(edge))) return false
++  if (!byId.value.has(edge.target) || !ports.value.has(edge.source + ':' + (edge.sourceHandle ?? 'out')) ||
++      (edge.targetHandle ?? 'in') !== 'in' || edges.value.some(e => e.id === edge.id || key(e) === key(edge))) return false
++  edges.value = [...edges.value, { ...edge }]
++  return true
++}
++async function removeNode(id: string) {
++  if (locked.value || pending.value || !byId.value.has(id)) return false
++  picked.value = [id]
++  links.value = []
++  await remove()
++  return !byId.value.has(id)
++}
++defineExpose({
++  addNode, updateNode, addEdge, removeNode,
++  getNodes: () => nodes.value.map(n => ({ ...n })),
++  getEdges: () => edges.value.map(e => ({ ...e })),
++} satisfies FlowApi)
  </script>
 
-@@ -268,4 +277,5 @@
-     <span>审批人 {{ byId.get('b')?.reviewer }}</span>
-     <span>{{ ports.size }} 个出口</span>
-+    <button @click="toggleType">切换审批类型</button>
-   </header>
-   <div ref="board" class="board" tabindex="0" @keydown.delete.self.prevent="remove" @wheel.prevent="wheel" @pointerdown.self="beginPan" @pointermove="movePan($event); inspect($event)" @pointerup="stopPan($event); finish($event)" @pointercancel="stopPan($event); finish($event)"
+ <template>
+   <header>
++    <slot name="toolbar" :zoom="zoom" />
+     <output>{{ status }}</output>
+     <button @click="reset">复位</button>
+--- api.ts
++++ api.ts
+@@ -0,0 +1,9 @@
++import type { FlowNode, FlowEdge } from './types'
++export interface FlowApi {
++  getNodes(): FlowNode[]
++  addNode(node: FlowNode): Promise<boolean>
++  updateNode(id: string, label: string): Promise<boolean>
++  addEdge(edge: FlowEdge): Promise<boolean>
++  removeNode(id: string): Promise<boolean>
++  getEdges(): FlowEdge[]
++}
+## 10.3
+--- App.vue
++++ App.vue
+@@ -1,7 +1,7 @@
+ <script setup lang="ts">
+-import Flow from './Flow.vue'
++import { MyVueFlow as Flow } from './index'
+ import { ref } from 'vue'
+
+-import type { FlowNode, FlowEdge } from './types'
++import type { FlowNode, FlowEdge } from './index'
+
+ const first: FlowNode = { id: 'a', label: '提交', x: 24, y: 40 }
+@@ -17,5 +17,5 @@
+ const otherNodes = ref(nodes.value.map(n => ({ ...n })))
+ const otherEdges = ref(edges.value.map(e => ({ ...e })))
+-import type { FlowApi } from './api'
++import type { FlowApi } from './index'
+ const graph = ref<FlowApi>()
+ async function append() {
+@@ -31,5 +31,9 @@
+   <div class="course">
+     <Flow ref="graph" @report="log" v-model:nodes="nodes" v-model:edges="edges">
+-      <template #toolbar="{ zoom }">主图 {{ Math.round(zoom * 100) }}%</template>
++      <template #toolbar="{ zoom }">主图 {{ Math.round(zoom * 100) }}%
++        <button @click="graph?.zoomTo(1.5)">150%</button>
++        <button @click="graph?.fit()">全览</button>
++        <button @click="graph?.reset()">还原</button>
++      </template>
+     </Flow>
+     <div aria-live="polite">{{ events.join(' ｜ ') }}</div>
+@@ -42,4 +46,5 @@
+     <button @click="graph?.removeNode('d')">删通知</button>
+     <button @click="append">先加再连</button>
++    <button @click="log('边', JSON.stringify(graph?.getEdges().map(e => e.id)))">核对边</button>
+     <small>{{ nodes.length }} 个节点 · {{ edges.length }} 条边</small>
+   </div>
+--- Flow.vue
++++ Flow.vue
+@@ -254,5 +254,9 @@
+   return !byId.value.has(id)
+ }
++function zoomTo(value: number) {
++  if (Number.isFinite(value)) zoom.value = Math.max(0.5, Math.min(2, value))
++}
+ defineExpose({
++  fit, reset, zoomTo,
+   addNode, updateNode, addEdge, removeNode,
+   getNodes: () => nodes.value.map(n => ({ ...n })),
+--- api.ts
++++ api.ts
+@@ -6,4 +6,7 @@
+   addEdge(edge: FlowEdge): Promise<boolean>
+   removeNode(id: string): Promise<boolean>
++  fit(): void
++  reset(): void
++  zoomTo(value: number): void
+   getEdges(): FlowEdge[]
+ }
+--- consumer.html
++++ consumer.html
+@@ -0,0 +1,22 @@
++<!doctype html>
++<meta charset="utf-8">
++<link rel="icon" href="data:,">
++<div id="app"></div>
++<script type="module">
++  import { createApp, h, ref } from 'vue'
++  import { MyVueFlow } from './dist/flow.js'
++  import './dist/style.css'
++  const nodes = ref([
++    { id: 'a', label: '提交', x: 24, y: 40 },
++    { id: 'b', label: '审批', type: 'approval', reviewer: '林老师', x: 176, y: 112 },
++    { id: 'c', label: '归档', x: 44, y: 208 }
++  ])
++  const edges = ref([{ id: 'ab', source: 'a', target: 'b' }, { id: 'bc', source: 'b', target: 'c' }])
++  createApp({
++    render: () => h(MyVueFlow, {
++      nodes: nodes.value, edges: edges.value,
++      'onUpdate:nodes': value => nodes.value = value,
++      'onUpdate:edges': value => edges.value = value,
++    })
++  }).mount('#app')
++</script>
+--- index.ts
++++ index.ts
+@@ -0,0 +1,4 @@
++export { default as MyVueFlow } from './Flow.vue'
++export { default as BaseEdge } from './BaseEdge.vue'
++export type { FlowApi } from './api'
++export type { FlowNode, FlowEdge, Point } from './types'
+--- package.json
++++ package.json
+@@ -6,8 +6,5 @@
+     "dev": "vite",
+     "check": "vue-tsc --noEmit",
+-    "build": "vite build"
+-  },
+-  "dependencies": {
+-    "vue": "^3.5.0"
++    "build": "vite build && vue-tsc -p tsconfig.lib.json"
+   },
+   "devDependencies": {
+@@ -15,5 +12,16 @@
+     "@vitejs/plugin-vue": "^6.0.0",
+     "typescript": "~5.9.3",
+-    "vue-tsc": "^3.4.1"
++    "vue-tsc": "^3.4.1",
++    "vue": "^3.5.0"
++  },
++  "exports": {
++    ".": {
++      "types": "./dist/index.d.ts",
++      "import": "./dist/flow.js"
++    },
++    "./style.css": "./dist/style.css"
++  },
++  "peerDependencies": {
++    "vue": "^3.5.0"
+   }
+ }
+--- tsconfig.lib.json
++++ tsconfig.lib.json
+@@ -0,0 +1,6 @@
++{
++  "extends": "./tsconfig.json",
++  "compilerOptions": { "declaration": true, "emitDeclarationOnly": true, "outDir": "dist" },
++  "include": ["index.ts", "*.vue"],
++  "exclude": ["App.vue"]
++}
+--- vite.config.ts
++++ vite.config.ts
+@@ -2,3 +2,9 @@
+ import vue from '@vitejs/plugin-vue'
+
+-export default defineConfig({ plugins: [vue()] })
++export default defineConfig({
++  plugins: [vue()],
++  build: {
++    lib: { entry: 'index.ts', formats: ['es'], fileName: 'flow', cssFileName: 'style' },
++    rollupOptions: { external: ['vue'] },
++  },
++})

@@ -1,297 +1,234 @@
 ## 9.1
 --- App.vue
 +++ App.vue
-@@ -9,5 +9,5 @@
- const nodes = ref<FlowNode[]>([first, { id: 'b', label: '审批', x: 176, y: 112 },
+@@ -10,9 +10,14 @@
    { id: 'c', label: '归档', x: 44, y: 208 }])
--const edges = ref<FlowEdge[]>([link])
-+const edges = ref<FlowEdge[]>([link, { id: 'bc', source: 'b', target: 'c' }])
- const title = ref('请假审批')
- </script>
---- Flow.vue
-+++ Flow.vue
-@@ -18,4 +18,5 @@
- function start(e: PointerEvent, node: FlowNode) {
-   if (draft.value || hand || drag || e.button !== 0) return
-+  choose(e, node.id)
-   const target = e.currentTarget as HTMLElement
-   target.setPointerCapture(e.pointerId)
-@@ -153,4 +154,10 @@
-   return JSON.stringify([edge.source, edge.sourceHandle ?? 'out', edge.target, edge.targetHandle ?? 'in'])
- }
-+const picked = ref<string[]>([])
-+const links = ref<string[]>([])
-+function choose(e: PointerEvent, id: string, edge = false) {
-+  picked.value = edge ? [] : [id]
-+  links.value = edge ? [id] : []
+ const edges = ref<FlowEdge[]>([link, { id: 'bc', type: 'pass', label: '通过', source: 'b', target: 'c' }])
++const events = ref<string[]>([])
++function log(name: string, detail: string) {
++  events.value = [name + ' · ' + detail, ...events.value].slice(0, 4)
 +}
  </script>
 
-@@ -172,9 +179,10 @@
-       <svg class="wires">
-         <g v-for="line in lines" :key="line.edge.id">
--          <path :d="path(line.start, line.end)" />
-+          <path :d="path(line.start, line.end)" class="edge" :class="{ selected: links.includes(line.edge.id) }"
-+            @pointerdown.stop="choose($event, line.edge.id, true)" />
-         </g>
-         <path v-if="preview" :d="preview" stroke-dasharray="5 4" />
-       </svg>
--      <div v-for="node in nodes" :key="node.id" class="card" @pointerdown="start($event, node)" @pointermove="move" @pointerup="end"
-+      <div v-for="node in nodes" :key="node.id" class="card" :class="{ selected: picked.includes(node.id) }" @pointerdown="start($event, node)" @pointermove="move" @pointerup="end"
-         @pointercancel="end" @lostpointercapture="end"
-         :style="{ left: node.x + 'px', top: node.y + 'px' }">
-@@ -206,3 +214,6 @@
- .in { left: -7px; }
- .out { right: -7px; background: #6847db; }
-+.edge { pointer-events: stroke; cursor: pointer; }
-+.card.selected { outline: 2px solid #6049e3; background: #f0eeff; }
-+.wires .selected { stroke: #dc5c27; stroke-width: 4; }
- </style>
+ <template>
+   <div class="course">
+-    <Flow v-model:nodes="nodes" v-model:edges="edges" />
++    <Flow @report="log" v-model:nodes="nodes" v-model:edges="edges" />
++    <div aria-live="polite">{{ events.join(' ｜ ') }}</div>
+     <small>{{ nodes.length }} 个节点 · {{ edges.length }} 条边</small>
+   </div>
+--- Flow.vue
++++ Flow.vue
+@@ -151,4 +151,5 @@
+   moved = true
+   draft.value = { from: node.id, handle, pointer: e.pointerId, point: world(e) }
++  emit('report', '开始连线', node.id)
+   status.value = '从 ' + node.label + ' 出发'
+ }
+@@ -158,22 +159,27 @@
+   const source = draft.value.from
+   draft.value = null
+-  if (e.type !== 'pointerup') {
+-    status.value = '取消连接'
+-    return
+-  }
+-  const hit = document.elementFromPoint(e.clientX, e.clientY)
+-  const input = hit?.closest<HTMLElement>('[data-in]')
+-  const target = input && board.value!.contains(input) ? input.dataset.in : undefined
+-  if (!target || target === source || !byId.value.has(target) || !byId.value.has(source)) {
+-    status.value = '无效连接'
+-    return
+-  }
+-  const edge = { id: crypto.randomUUID(), source, target, sourceHandle, targetHandle: 'in' }
+-  if (edges.value.some(item => key(item) === key(edge))) {
+-    status.value = '连接已存在'
+-    return
+-  }
+-  edges.value = [...edges.value, edge]
+-  status.value = '已连接'
++  try {
++    if (e.type !== 'pointerup') {
++      status.value = '取消连接'
++      return
++    }
++    const hit = document.elementFromPoint(e.clientX, e.clientY)
++    const input = hit?.closest<HTMLElement>('[data-in]')
++    const target = input && board.value!.contains(input) ? input.dataset.in : undefined
++    if (!target || target === source || !byId.value.has(target) || !byId.value.has(source)) {
++      status.value = '无效连接'
++      return
++    }
++    const edge = { id: crypto.randomUUID(), source, target, sourceHandle, targetHandle: 'in' }
++    if (edges.value.some(item => key(item) === key(edge))) {
++      status.value = '连接已存在'
++      return
++    }
++    edges.value = [...edges.value, edge]
++    emit('report', '连接', source + ' → ' + target)
++    status.value = '已连接'
++  } finally {
++    emit('report', '结束连线', status.value)
++  }
+ }
+ const preview = computed(() => {
+@@ -195,4 +201,5 @@
+     return
+   }
++  emit('report', '选择', id)
+   picked.value = edge ? [] : [id]
+   links.value = edge ? [id] : []
+@@ -275,4 +282,5 @@
+ })
+ onBeforeUnmount(() => resize?.disconnect())
++const emit = defineEmits<{ report: [name: string, detail: string] }>()
+ </script>
+
 ## 9.2
 --- Flow.vue
 +++ Flow.vue
-@@ -19,4 +19,5 @@
-   if (draft.value || hand || drag || e.button !== 0) return
-   choose(e, node.id)
-+  if (e.ctrlKey || e.metaKey) return
-   const target = e.currentTarget as HTMLElement
-   target.setPointerCapture(e.pointerId)
-@@ -49,4 +50,6 @@
-   if (hand || draft.value) return
-   board.value!.setPointerCapture(e.pointerId)
-+  picked.value = []
-+  links.value = []
-   moved = false
-   hand = { pointer: e.pointerId, x: e.clientX - pan.value.x, y: e.clientY - pan.value.y }
-@@ -157,4 +160,9 @@
- const links = ref<string[]>([])
- function choose(e: PointerEvent, id: string, edge = false) {
-+  if (e.ctrlKey || e.metaKey) {
-+    const list = edge ? links : picked
-+    list.value = list.value.includes(id) ? list.value.filter(v => v !== id) : [...list.value, id]
-+    return
-+  }
-   picked.value = edge ? [] : [id]
-   links.value = edge ? [id] : []
-## 9.3
---- Flow.vue
-+++ Flow.vue
-@@ -17,5 +17,5 @@
+@@ -18,4 +18,8 @@
  let drag: { id: string, pointer: number, left: number, top: number, x: number, y: number } | null = null
  function start(e: PointerEvent, node: FlowNode) {
--  if (draft.value || hand || drag || e.button !== 0) return
-+  if (box.value || draft.value || hand || drag || e.button !== 0) return
-   choose(e, node.id)
-   if (e.ctrlKey || e.metaKey) return
-@@ -48,13 +48,21 @@
- function beginPan(e: PointerEvent) {
-   if (e.button !== 0 || drag) return
--  if (hand || draft.value) return
-+  if (box.value || hand || draft.value) return
-   board.value!.setPointerCapture(e.pointerId)
-   picked.value = []
-   links.value = []
-   moved = false
-+  if (e.shiftKey) {
-+    box.value = { pointer: e.pointerId, a: world(e), b: world(e) }
-+    moved = true
++  if (!beforeSelect(node.id)) {
++    emit('report', '拒绝选择', node.id)
 +    return
 +  }
-   hand = { pointer: e.pointerId, x: e.clientX - pan.value.x, y: e.clientY - pan.value.y }
-   status.value = '平移开始'
- }
- function stopPan(e: PointerEvent) {
-+  if (box.value?.pointer === e.pointerId) {
-+    box.value = null
-+  }
-   if (hand?.pointer === e.pointerId) {
-     hand = null
-@@ -63,4 +71,5 @@
- }
- function movePan(e: PointerEvent) {
-+  if (box.value?.pointer === e.pointerId) box.value.b = world(e)
-   if (!hand || hand.pointer !== e.pointerId) return
-   if (e.clientX - hand.x !== pan.value.x || e.clientY - hand.y !== pan.value.y) moved = true
-@@ -89,5 +98,5 @@
- }
- function wheel(e: WheelEvent) {
--  if (drag || hand || draft.value) return
-+  if (box.value || drag || hand || draft.value) return
-   const unit = e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? board.value!.clientHeight : 1
-   const factor = Math.exp(-e.deltaY * unit * 0.002)
-@@ -168,4 +177,12 @@
-   links.value = edge ? [id] : []
- }
-+import type { Point } from './types'
-+const box = ref<{ pointer: number, a: Point, b: Point } | null>(null)
-+const rect = computed(() => {
-+  if (!box.value) return null
-+  const { a, b } = box.value
-+  return { x: Math.min(a.x, b.x), y: Math.min(a.y, b.y),
-+    width: Math.abs(a.x - b.x), height: Math.abs(a.y - b.y) }
-+})
- </script>
-
-@@ -181,4 +198,5 @@
-     <button @click="fit">适配</button>
-     <span>紫色输出 → 绿色输入</span>
-+    <span>Shift + 拖动框选</span>
-   </header>
-   <div ref="board" class="board" @wheel.prevent="wheel" @pointerdown.self="beginPan" @pointermove="movePan($event); inspect($event)" @pointerup="stopPan($event); finish($event)" @pointercancel="stopPan($event); finish($event)"
-@@ -191,4 +209,5 @@
-         </g>
-         <path v-if="preview" :d="preview" stroke-dasharray="5 4" />
-+        <rect v-if="rect" v-bind="rect" fill="#7365ff22" stroke="#7365ff" />
-       </svg>
-       <div v-for="node in nodes" :key="node.id" class="card" :class="{ selected: picked.includes(node.id) }" @pointerdown="start($event, node)" @pointermove="move" @pointerup="end"
-## 9.4
---- Flow.vue
-+++ Flow.vue
-@@ -63,4 +63,11 @@
- function stopPan(e: PointerEvent) {
-   if (box.value?.pointer === e.pointerId) {
-+    if (e.type === 'pointerup' && rect.value) {
-+      const { x, y, width, height } = rect.value
-+      picked.value = nodes.value.filter(n => n.x >= x && n.y >= y &&
-+        n.x + 84 <= x + width && n.y + 42 <= y + height).map(n => n.id)
-+      links.value = edges.value.filter(l => picked.value.includes(l.source) &&
-+        picked.value.includes(l.target)).map(l => l.id)
-+    }
-     box.value = null
-   }
-## 9.5
---- Flow.vue
-+++ Flow.vue
-@@ -15,8 +15,10 @@
- }))
- const status = ref('等待按下')
-+let origins: FlowNode[] = []
- let drag: { id: string, pointer: number, left: number, top: number, x: number, y: number } | null = null
- function start(e: PointerEvent, node: FlowNode) {
    if (box.value || draft.value || hand || drag || e.button !== 0) return
--  choose(e, node.id)
-+  if (e.ctrlKey || e.metaKey || !picked.value.includes(node.id)) choose(e, node.id)
-+  origins = nodes.value.filter(n => picked.value.includes(n.id))
-   if (e.ctrlKey || e.metaKey) return
-   const target = e.currentTarget as HTMLElement
-@@ -30,9 +32,15 @@
-   const dy = (e.clientY - drag.top) / zoom.value
-   const { left, top, right, bottom } = visible()
--  const x = bounded.value ? Math.max(left, Math.min(right - 84, drag.x + dx)) : drag.x + dx
--  const y = bounded.value ? Math.max(top, Math.min(bottom - 42, drag.y + dy)) : drag.y + dy
--  const id = drag.id
--  nodes.value = nodes.value.map(n => n.id === id ? { ...n, x, y } : n)
--  status.value = '目标 ' + x + ', ' + y
-+  const minX = Math.max(...origins.map(n => left - n.x))
-+  const maxX = Math.min(...origins.map(n => right - n.x - 84))
-+  const minY = Math.max(...origins.map(n => top - n.y))
-+  const maxY = Math.min(...origins.map(n => bottom - n.y - 42))
-+  const x = bounded.value ? Math.max(minX, Math.min(maxX, dx)) : dx
-+  const y = bounded.value ? Math.max(minY, Math.min(maxY, dy)) : dy
-+  nodes.value = nodes.value.map(n => {
-+    const start = origins.find(item => item.id === n.id)
-+    return start ? { ...n, x: start.x + x, y: start.y + y } : n
-+  })
-+  status.value = '组位移 ' + x + ', ' + y
+   if (e.ctrlKey || e.metaKey || !picked.value.includes(node.id)) choose(e, node.id)
+@@ -154,5 +158,5 @@
+   status.value = '从 ' + node.label + ' 出发'
  }
- function end(e: PointerEvent) {
-## 9.6
---- Flow.vue
-+++ Flow.vue
-@@ -60,4 +60,5 @@
-   picked.value = []
-   links.value = []
-+  board.value?.focus({ preventScroll: true })
-   moved = false
-   if (e.shiftKey) {
-@@ -184,4 +185,5 @@
+-function finish(e: PointerEvent) {
++async function finish(e: PointerEvent) {
+   if (draft.value?.pointer !== e.pointerId) return
+   const sourceHandle = draft.value.handle
+@@ -176,4 +180,13 @@
+       return
+     }
++    if (pending.value) return
++    pending.value = true
++    const allowed = await beforeConnect(edge)
++    pending.value = false
++    if (!allowed || locked.value || !ports.value.has(source + ':' + sourceHandle) ||
++        !byId.value.has(target) || edges.value.some(item => key(item) === key(edge))) {
++      status.value = '校验未通过'
++      return
++    }
+     edges.value = [...edges.value, edge]
+     emit('report', '连接', source + ' → ' + target)
+@@ -194,4 +207,5 @@
  const links = ref<string[]>([])
  function choose(e: PointerEvent, id: string, edge = false) {
-+  board.value?.focus({ preventScroll: true })
-   if (e.ctrlKey || e.metaKey) {
-     const list = edge ? links : picked
-@@ -200,4 +202,7 @@
++  if (!edge && !beforeSelect(id)) return
+   board.value?.focus({ preventScroll: true })
+   if (!selectable.value) return
+@@ -213,6 +227,12 @@
      width: Math.abs(a.x - b.x), height: Math.abs(a.y - b.y) }
  })
-+function remove() {
-+  status.value = '待删 ' + (picked.value.length + links.value.length) + ' 项'
+-function remove() {
++async function remove() {
++  if (pending.value) return
+   if (locked.value || drag || hand || box.value || draft.value) return
++  pending.value = true
++  const ok = await beforeDelete()
++  pending.value = false
++  emit('report', '删除确认', ok ? '允许' : '取消')
++  if (!ok || locked.value) return
+   const ids = picked.value
+   edges.value = edges.value.filter(l => !links.value.includes(l.id) &&
+@@ -283,4 +303,17 @@
+ onBeforeUnmount(() => resize?.disconnect())
+ const emit = defineEmits<{ report: [name: string, detail: string] }>()
++const protect = ref(false)
++function beforeSelect(id: string) {
++  return !protect.value || id !== 'a'
++}
++const pending = ref(false)
++const allow = ref(true)
++async function beforeDelete() {
++  await new Promise(resolve => setTimeout(resolve, 900))
++  return allow.value
++}
++async function beforeConnect(edge: FlowEdge) {
++  return edge.source !== edge.target && await beforeDelete()
 +}
  </script>
 
-@@ -214,6 +219,7 @@
-     <span>紫色输出 → 绿色输入</span>
-     <span>Shift + 拖动框选</span>
-+    <button @click="remove">删除选中</button>
+@@ -294,4 +327,7 @@
+     <button @click="locked = !locked">{{ locked ? '解锁' : '只读' }}</button>
+     <button @click="selectable = !selectable; picked = []; links = []">{{ selectable ? '关闭选择' : '开启选择' }}</button>
++    <label><input type="checkbox" v-model="protect" />保护提交</label>
++    <label><input type="checkbox" v-model="allow" />允许操作</label>
++    <span v-if="pending">正在确认…</span>
    </header>
--  <div ref="board" class="board" @wheel.prevent="wheel" @pointerdown.self="beginPan" @pointermove="movePan($event); inspect($event)" @pointerup="stopPan($event); finish($event)" @pointercancel="stopPan($event); finish($event)"
-+  <div ref="board" class="board" tabindex="0" @keydown.delete.self.prevent="remove" @wheel.prevent="wheel" @pointerdown.self="beginPan" @pointermove="movePan($event); inspect($event)" @pointerup="stopPan($event); finish($event)" @pointercancel="stopPan($event); finish($event)"
-     @lostpointercapture="stopPan($event); finish($event)" @click.self="!moved && (status = '空白点击')" :class="{ guides }">
-     <div class="world" :style="{ transform: `translate(${pan.x}px, ${pan.y}px) scale(${zoom})` }">
-## 9.7
+   <div ref="board" class="board" tabindex="0" @keydown.delete.self.prevent="remove" @wheel.prevent="wheel" @pointerdown.self="beginPan" @pointermove="movePan($event); inspect($event)" @pointerup="stopPan($event); finish($event)" @pointercancel="stopPan($event); finish($event)"
+## 9.3
 --- Flow.vue
 +++ Flow.vue
-@@ -203,5 +203,11 @@
- })
- function remove() {
--  status.value = '待删 ' + (picked.value.length + links.value.length) + ' 项'
-+  if (drag || hand || box.value || draft.value) return
-+  const ids = picked.value
-+  edges.value = edges.value.filter(l => !links.value.includes(l.id) &&
-+    !ids.includes(l.source) && !ids.includes(l.target))
-+  nodes.value = nodes.value.filter(n => !ids.includes(n.id))
-+  links.value = []
-+  picked.value = []
+@@ -30,8 +30,17 @@
+   target.setPointerCapture(e.pointerId)
+   drag = { id: node.id, pointer: e.pointerId, left: e.clientX, top: e.clientY, x: node.x, y: node.y }
++  ready = !delayDrag.value
++  if (!ready) {
++    const session = drag
++    check(beforeDrag).then(ok => {
++      if (session !== drag) return
++      ready = ok
++      emit('report', '拖动许可', String(ok))
++    })
++  }
+   status.value = '起点 ' + drag.left + ', ' + drag.top
  }
- </script>
-## 9.8
---- Flow.vue
-+++ Flow.vue
-@@ -20,5 +20,6 @@
-   if (box.value || draft.value || hand || drag || e.button !== 0) return
-   if (e.ctrlKey || e.metaKey || !picked.value.includes(node.id)) choose(e, node.id)
--  origins = nodes.value.filter(n => picked.value.includes(n.id))
-+  if (locked.value) return
-+  origins = selectable.value ? nodes.value.filter(n => picked.value.includes(n.id)) : [node]
-   if (e.ctrlKey || e.metaKey) return
-   const target = e.currentTarget as HTMLElement
-@@ -62,5 +63,5 @@
-   board.value?.focus({ preventScroll: true })
-   moved = false
--  if (e.shiftKey) {
-+  if (selectable.value && e.shiftKey) {
-     box.value = { pointer: e.pointerId, a: world(e), b: world(e) }
-     moved = true
-@@ -145,5 +146,5 @@
- const draft = ref<{ from: string, pointer: number, point: { x: number, y: number } } | null>(null)
- function connect(e: PointerEvent, node: FlowNode) {
--  if (draft.value || drag || hand || e.button !== 0) return
-+  if (locked.value || box.value || draft.value || drag || hand || e.button !== 0) return
-   board.value!.setPointerCapture(e.pointerId)
-   moved = true
-@@ -186,4 +187,5 @@
- function choose(e: PointerEvent, id: string, edge = false) {
-   board.value?.focus({ preventScroll: true })
-+  if (!selectable.value) return
-   if (e.ctrlKey || e.metaKey) {
-     const list = edge ? links : picked
-@@ -203,5 +205,5 @@
- })
- function remove() {
--  if (drag || hand || box.value || draft.value) return
-+  if (locked.value || drag || hand || box.value || draft.value) return
-   const ids = picked.value
-   edges.value = edges.value.filter(l => !links.value.includes(l.id) &&
-@@ -211,4 +213,6 @@
-   picked.value = []
+ function move(e: PointerEvent) {
+-  if (!drag || e.pointerId !== drag.pointer) return
++  if (!ready || !drag || e.pointerId !== drag.pointer) return
+   const dx = (e.clientX - drag.left) / zoom.value
+   const dy = (e.clientY - drag.top) / zoom.value
+@@ -182,5 +191,5 @@
+     if (pending.value) return
+     pending.value = true
+-    const allowed = await beforeConnect(edge)
++    const allowed = await check(() => beforeConnect(edge))
+     pending.value = false
+     if (!allowed || locked.value || !ports.value.has(source + ':' + sourceHandle) ||
+@@ -231,5 +240,5 @@
+   if (locked.value || drag || hand || box.value || draft.value) return
+   pending.value = true
+-  const ok = await beforeDelete()
++  const ok = await check(beforeDelete)
+   pending.value = false
+   emit('report', '删除确认', ok ? '允许' : '取消')
+@@ -316,4 +325,25 @@
+   return edge.source !== edge.target && await beforeDelete()
  }
-+const locked = ref(false)
-+const selectable = ref(true)
++const delayDrag = ref(false)
++let ready = true
++async function beforeDrag() {
++  return beforeDelete()
++}
++const fail = ref(false)
++async function check(job: () => Promise<boolean>) {
++  const version = revision
++  try {
++    if (fail.value) throw Error('模拟网络异常')
++    const ok = await job()
++    return version === revision && ok
++  } catch {
++    emit('report', '异常', '已取消')
++    return false
++  }
++}
++import { watch } from 'vue'
++let revision = 0
++watch([nodes, edges, picked, links, locked], () => { revision++ }, { deep: true, flush: 'sync' })
++onBeforeUnmount(() => { revision++ })
  </script>
 
-@@ -226,4 +230,6 @@
-     <span>Shift + 拖动框选</span>
-     <button @click="remove">删除选中</button>
-+    <button @click="locked = !locked">{{ locked ? '解锁' : '只读' }}</button>
-+    <button @click="selectable = !selectable; picked = []; links = []">{{ selectable ? '关闭选择' : '开启选择' }}</button>
+@@ -330,4 +360,7 @@
+     <label><input type="checkbox" v-model="allow" />允许操作</label>
+     <span v-if="pending">正在确认…</span>
++    <label><input type="checkbox" v-model="delayDrag" />延迟拖动</label>
++    <label><input type="checkbox" v-model="fail" />模拟异常</label>
++    <button @click="nodes = [...nodes]">模拟刷新</button>
    </header>
    <div ref="board" class="board" tabindex="0" @keydown.delete.self.prevent="remove" @wheel.prevent="wheel" @pointerdown.self="beginPan" @pointermove="movePan($event); inspect($event)" @pointerup="stopPan($event); finish($event)" @pointercancel="stopPan($event); finish($event)"

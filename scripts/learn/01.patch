@@ -1,4 +1,108 @@
 ## 1.1
+--- App.vue
++++ App.vue
+@@ -0,0 +1,26 @@
++<script setup lang="ts">
++import Flow from './Flow.vue'
++import { ref } from 'vue'
++
++import type { FlowNode, FlowEdge } from './types'
++
++const first: FlowNode = { id: 'a', label: '提交', x: 24, y: 40 }
++const link: FlowEdge = { id: 'ab', source: 'a', target: 'b' }
++const nodes = ref<FlowNode[]>([first, { id: 'b', label: '审批', x: 176, y: 112 },
++  { id: 'c', label: '归档', x: 44, y: 208 }])
++const edges = ref<FlowEdge[]>([link])
++</script>
++
++<template>
++  <div class="course">
++    <Flow v-model:nodes="nodes" v-model:edges="edges" />
++    <small>{{ nodes.length }} 个节点 · {{ edges.length }} 条边</small>
++  </div>
++</template>
++
++<style scoped>
++.course { padding: 14px; color: #253456; background: #f7f9ff; font: 14px/1.6 system-ui; }
++.course :deep(button) { cursor: pointer; padding: 4px 8px; border: 1px solid #d2d8f2; border-radius: 6px; background: white; color: #4336ae; font: 13px/1.5 system-ui; }
++.course > button { margin: 8px 5px 0 0; }
++.course small { display: block; margin-top: 8px; }
++</style>
+--- DefaultNode.vue
++++ DefaultNode.vue
+@@ -0,0 +1,7 @@
++<script setup lang="ts">
++defineProps<{ label: string }>()
++</script>
++
++<template>
++  <strong>{{ label }}</strong>
++</template>
+--- Flow.vue
++++ Flow.vue
+@@ -0,0 +1,46 @@
++<script setup lang="ts">
++import { computed, ref } from 'vue'
++import type { FlowNode, FlowEdge } from './types'
++const nodes = defineModel<FlowNode[]>('nodes', { required: true })
++const guides = ref(true)
++import DefaultNode from './DefaultNode.vue'
++function rename() {
++  nodes.value = nodes.value.map(n => n.id === 'a'
++    ? { ...n, label: n.label === '提交' ? '申请' : '提交', x: n.x === 24 ? 60 : 24 }
++    : n)
++}
++const edges = defineModel<FlowEdge[]>('edges', { required: true })
++const byId = computed(() => new Map(nodes.value.map(n => [n.id, n])))
++</script>
++
++<template>
++  <header>
++    {{ nodes.map(n => n.label).join(" / ") }}
++    <button @click="guides = !guides">辅助线</button>
++    <button @click="rename">改名并移动</button>
++    <button @click="nodes = [...nodes].reverse()">反转顺序</button>
++    <span v-for="e in edges" :key="e.id">{{ byId.get(e.source)?.label }} → {{ byId.get(e.target)?.label }}</span>
++  </header>
++  <div class="board" :class="{ guides }">
++    <div class="world">
++      <svg class="wires"></svg>
++      <div v-for="node in nodes" :key="node.id" class="card"
++        :style="{ left: node.x + 'px', top: node.y + 'px' }">
++        <DefaultNode :label="node.label" />
++      </div>
++    </div>
++  </div>
++</template>
++
++<style scoped>
++.board { height: 300px; overflow: hidden; position: relative; background: white; border: 1px solid #cdd6ef; border-radius: 10px; }
++header output { flex: 0 0 100%; height: 23px; overflow: hidden; white-space: nowrap; font-variant-numeric: tabular-nums; color: #564c99; }
++header { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 10px 0; }
++button { cursor: pointer; border: 1px solid #cbd3f8; border-radius: 6px; padding: 3px 8px; background: white; color: #4235b1; font-size: 13px; }
++button:hover { background: #eceaff; }
++.world { position: absolute; inset: 0; transform-origin: 0 0; pointer-events: none; }
++.wires { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
++.wires path { stroke: #7264da; stroke-width: 2; fill: none; }
++.guides { background-image: radial-gradient(#ccd3e8 1px, transparent 1px); background-size: 16px 16px; }
++.card { position: absolute; box-sizing: border-box; width: 84px; height: 42px; margin-bottom: 6px; display: grid; place-items: center; background: white; border: 1px solid #9489ef; border-radius: 9px; box-shadow: 0 3px 8px #534ca817; pointer-events: auto; }
++</style>
+--- index.html
++++ index.html
+@@ -0,0 +1,6 @@
++<!doctype html>
++<meta charset="utf-8">
++<link rel="icon" href="data:,">
++<meta name="viewport" content="width=device-width, initial-scale=1">
++<div id="app"></div>
++<script type="module" src="/main.ts"></script>
+--- main.ts
++++ main.ts
+@@ -0,0 +1,4 @@
++import { createApp } from 'vue'
++import App from './App.vue'
++
++createApp(App).mount('#app')
 --- package.json
 +++ package.json
 @@ -0,0 +1,19 @@
@@ -21,13 +125,6 @@
 +    "vue-tsc": "^3.4.1"
 +  }
 +}
---- vite.config.ts
-+++ vite.config.ts
-@@ -0,0 +1,4 @@
-+import { defineConfig } from 'vite'
-+import vue from '@vitejs/plugin-vue'
-+
-+export default defineConfig({ plugins: [vue()] })
 --- tsconfig.json
 +++ tsconfig.json
 @@ -0,0 +1,7 @@
@@ -38,93 +135,9 @@
 +  },
 +  "include": ["*.ts", "*.vue"]
 +}
---- index.html
-+++ index.html
-@@ -0,0 +1,6 @@
-+<!doctype html>
-+<meta charset="utf-8">
-+<link rel="icon" href="data:,">
-+<meta name="viewport" content="width=device-width, initial-scale=1">
-+<div id="app"></div>
-+<script type="module" src="/main.ts"></script>
---- main.ts
-+++ main.ts
-@@ -0,0 +1,4 @@
-+import { createApp } from 'vue'
-+import App from './App.vue'
-+
-+createApp(App).mount('#app')
---- App.vue
-+++ App.vue
-@@ -0,0 +1,3 @@
-+<template>
-+  <div>我的第一张流程图</div>
-+</template>
-## 1.2
---- App.vue
-+++ App.vue
-@@ -1,3 +1,20 @@
-+<script setup lang="ts">
-+import { ref } from 'vue'
-+
-+const title = ref('请假审批')
-+</script>
-+
- <template>
--  <div>我的第一张流程图</div>
-+  <div class="course">
-+    <input v-model="title" aria-label="流程名称" />
-+    <strong>{{ title }}</strong>
-+  </div>
- </template>
-+
-+<style scoped>
-+.course { padding: 14px; color: #253456; background: #f7f9ff; font: 14px/1.6 system-ui; }
-+.course :deep(button) { cursor: pointer; padding: 4px 8px; border: 1px solid #d2d8f2; border-radius: 6px; background: white; color: #4336ae; font: 13px/1.5 system-ui; }
-+.course > button { margin: 8px 5px 0 0; }
-+.course small { display: block; margin-top: 8px; }
-+.course > input { border: 1px solid #bac6e3; margin-right: 12px; padding: 4px; max-width: 100%; }
-+</style>
-## 1.3
---- App.vue
-+++ App.vue
-@@ -1,3 +1,4 @@
- <script setup lang="ts">
-+import Flow from './Flow.vue'
- import { ref } from 'vue'
-
-@@ -9,4 +10,5 @@
-     <input v-model="title" aria-label="流程名称" />
-     <strong>{{ title }}</strong>
-+    <Flow />
-   </div>
- </template>
---- Flow.vue
-+++ Flow.vue
-@@ -0,0 +1,3 @@
-+<template>
-+  <div>画布组件已挂载</div>
-+</template>
-## 1.4
---- App.vue
-+++ App.vue
-@@ -3,4 +3,7 @@
- import { ref } from 'vue'
-
-+import type { FlowNode } from './types'
-+
-+const first: FlowNode = { id: 'a', label: '提交', x: 24, y: 40 }
- const title = ref('请假审批')
- </script>
-@@ -11,4 +14,5 @@
-     <strong>{{ title }}</strong>
-     <Flow />
-+    {{ first.label }} · ({{ first.x }}, {{ first.y }})
-   </div>
- </template>
 --- types.ts
 +++ types.ts
-@@ -0,0 +1,8 @@
+@@ -0,0 +1,15 @@
 +export interface Point {
 +  x: number
 +  y: number
@@ -133,30 +146,6 @@
 +  id: string
 +  label: string
 +}
-## 1.5
---- App.vue
-+++ App.vue
-@@ -3,7 +3,8 @@
- import { ref } from 'vue'
-
--import type { FlowNode } from './types'
-+import type { FlowNode, FlowEdge } from './types'
-
- const first: FlowNode = { id: 'a', label: '提交', x: 24, y: 40 }
-+const link: FlowEdge = { id: 'ab', source: 'a', target: 'b' }
- const title = ref('请假审批')
- </script>
-@@ -15,4 +16,5 @@
-     <Flow />
-     {{ first.label }} · ({{ first.x }}, {{ first.y }})
-+    <div>{{ link.source }} → {{ link.target }}</div>
-   </div>
- </template>
---- types.ts
-+++ types.ts
-@@ -7,2 +7,9 @@
-   label: string
- }
 +export interface Connection {
 +  source: string
 +  target: string
@@ -164,21 +153,73 @@
 +export interface FlowEdge extends Connection {
 +  id: string
 +}
-## 1.6
---- App.vue
-+++ App.vue
-@@ -7,4 +7,6 @@
- const first: FlowNode = { id: 'a', label: '提交', x: 24, y: 40 }
- const link: FlowEdge = { id: 'ab', source: 'a', target: 'b' }
-+const nodes = ref<FlowNode[]>([first, { id: 'b', label: '审批', x: 176, y: 112 }])
-+const edges = ref<FlowEdge[]>([link])
- const title = ref('请假审批')
+--- vite.config.ts
++++ vite.config.ts
+@@ -0,0 +1,4 @@
++import { defineConfig } from 'vite'
++import vue from '@vitejs/plugin-vue'
++
++export default defineConfig({ plugins: [vue()] })
+## 1.2
+--- Flow.vue
++++ Flow.vue
+@@ -12,4 +12,11 @@
+ const edges = defineModel<FlowEdge[]>('edges', { required: true })
+ const byId = computed(() => new Map(nodes.value.map(n => [n.id, n])))
++import { port } from './geometry'
++const lines = computed(() => edges.value.flatMap(edge => {
++  const a = byId.value.get(edge.source)
++  const b = byId.value.get(edge.target)
++  if (!a || !b) return []
++  return [{ edge, start: port(a, true), end: port(b, false) }]
++}))
  </script>
-@@ -15,6 +17,5 @@
-     <strong>{{ title }}</strong>
-     <Flow />
--    {{ first.label }} · ({{ first.x }}, {{ first.y }})
--    <div>{{ link.source }} → {{ link.target }}</div>
-+    <small>{{ nodes.length }} 个节点 · {{ edges.length }} 条边</small>
-   </div>
- </template>
+
+@@ -24,5 +31,10 @@
+   <div class="board" :class="{ guides }">
+     <div class="world">
+-      <svg class="wires"></svg>
++      <svg class="wires">
++        <g v-for="line in lines" :key="line.edge.id">
++          <line :x1="line.start.x" :y1="line.start.y" :x2="line.end.x" :y2="line.end.y" stroke="#6553cb" />
++          <circle v-for="p in [line.start, line.end]" :key="p.x" :cx="p.x" :cy="p.y" r="5" fill="#ef7153" />
++        </g>
++      </svg>
+       <div v-for="node in nodes" :key="node.id" class="card"
+         :style="{ left: node.x + 'px', top: node.y + 'px' }">
+--- geometry.ts
++++ geometry.ts
+@@ -0,0 +1,5 @@
++import type { FlowNode, Point } from './types'
++
++export function port(n: FlowNode, out: boolean): Point {
++  return { x: n.x + (out ? 84 : 0), y: n.y + 21 }
++}
+## 1.3
+--- Flow.vue
++++ Flow.vue
+@@ -12,5 +12,5 @@
+ const edges = defineModel<FlowEdge[]>('edges', { required: true })
+ const byId = computed(() => new Map(nodes.value.map(n => [n.id, n])))
+-import { port } from './geometry'
++import { port, path } from './geometry'
+ const lines = computed(() => edges.value.flatMap(edge => {
+   const a = byId.value.get(edge.source)
+@@ -33,5 +33,7 @@
+       <svg class="wires">
+         <g v-for="line in lines" :key="line.edge.id">
+-          <line :x1="line.start.x" :y1="line.start.y" :x2="line.end.x" :y2="line.end.y" stroke="#6553cb" />
++          <path :d="path(line.start, line.end)" />
++          <path v-if="guides" stroke-dasharray="3 4" opacity=".45"
++            :d="'M'+line.start.x+' '+line.start.y+' h36 M'+line.end.x+' '+line.end.y+' h-36'" />
+           <circle v-for="p in [line.start, line.end]" :key="p.x" :cx="p.x" :cy="p.y" r="5" fill="#ef7153" />
+         </g>
+--- geometry.ts
++++ geometry.ts
+@@ -1,1 +1,6 @@
++export function path(a: Point, b: Point) {
++  const bend = Math.max(36, Math.abs(b.x - a.x) / 2)
++  return `M ${a.x} ${a.y} C ${a.x + bend} ${a.y}, ${b.x - bend} ${b.y}, ${b.x} ${b.y}`
++}
++
+ import type { FlowNode, Point } from './types'

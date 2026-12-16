@@ -1,146 +1,206 @@
 ## 5.1
---- Flow.vue
-+++ Flow.vue
-@@ -20,4 +20,14 @@
-   return [{ edge, start: port(a, true), end: port(b, false) }]
- }))
-+const status = ref('等待按下')
-+function start(e: PointerEvent, node: FlowNode) {
-+  status.value = e.type + ' ' + node.id
-+}
-+function move(e: PointerEvent) {
-+  if (e.buttons) status.value = e.type
-+}
-+function end(e: PointerEvent) {
-+  status.value = e.type
-+}
+--- App.vue
++++ App.vue
+@@ -9,5 +9,5 @@
+ const nodes = ref<FlowNode[]>([first, { id: 'b', label: '审批', x: 176, y: 112 },
+   { id: 'c', label: '归档', x: 44, y: 208 }])
+-const edges = ref<FlowEdge[]>([link])
++const edges = ref<FlowEdge[]>([link, { id: 'bc', source: 'b', target: 'c' }])
  </script>
 
-@@ -31,4 +41,5 @@
-     <button @click="nodes = nodes.map(n => n.id === 'b' ? { ...n, y: n.y === 112 ? 12 : 112 } : n)">移动审批</button>
-     <button @click="hide = !hide">模拟缺失终点</button>
-+    <output>{{ status }}</output>
-   </header>
-   <div class="board" :class="{ guides }">
-@@ -37,10 +48,7 @@
+--- Flow.vue
++++ Flow.vue
+@@ -17,5 +17,7 @@
+ let drag: { id: string, pointer: number, left: number, top: number, x: number, y: number } | null = null
+ function start(e: PointerEvent, node: FlowNode) {
+-  if (draft.value || hand || drag || e.button !== 0) return
++  if (box.value || draft.value || hand || drag || e.button !== 0) return
++  choose(e, node.id)
++  if (e.ctrlKey || e.metaKey) return
+   const target = e.currentTarget as HTMLElement
+   target.setPointerCapture(e.pointerId)
+@@ -46,11 +48,28 @@
+ function beginPan(e: PointerEvent) {
+   if (e.button !== 0 || drag) return
+-  if (hand || draft.value) return
++  if (box.value || hand || draft.value) return
+   board.value!.setPointerCapture(e.pointerId)
++  picked.value = []
++  links.value = []
+   moved = false
++  if (e.shiftKey) {
++    box.value = { pointer: e.pointerId, a: world(e), b: world(e) }
++    moved = true
++    return
++  }
+   hand = { pointer: e.pointerId, x: e.clientX - pan.value.x, y: e.clientY - pan.value.y }
+   status.value = '平移开始'
+ }
+ function stopPan(e: PointerEvent) {
++  if (box.value?.pointer === e.pointerId) {
++    if (e.type === 'pointerup' && rect.value) {
++      const { x, y, width, height } = rect.value
++      picked.value = nodes.value.filter(n => n.x >= x && n.y >= y &&
++        n.x + 84 <= x + width && n.y + 42 <= y + height).map(n => n.id)
++      links.value = edges.value.filter(l => picked.value.includes(l.source) &&
++        picked.value.includes(l.target)).map(l => l.id)
++    }
++    box.value = null
++  }
+   if (hand?.pointer === e.pointerId) {
+     hand = null
+@@ -59,4 +78,5 @@
+ }
+ function movePan(e: PointerEvent) {
++  if (box.value?.pointer === e.pointerId) box.value.b = world(e)
+   if (!hand || hand.pointer !== e.pointerId) return
+   if (e.clientX - hand.x !== pan.value.x || e.clientY - hand.y !== pan.value.y) moved = true
+@@ -85,5 +105,5 @@
+ }
+ function wheel(e: WheelEvent) {
+-  if (drag || hand || draft.value) return
++  if (box.value || drag || hand || draft.value) return
+   const unit = e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? board.value!.clientHeight : 1
+   const factor = Math.exp(-e.deltaY * unit * 0.002)
+@@ -153,4 +173,23 @@
+   return JSON.stringify([edge.source, edge.sourceHandle ?? 'out', edge.target, edge.targetHandle ?? 'in'])
+ }
++const picked = ref<string[]>([])
++const links = ref<string[]>([])
++function choose(e: PointerEvent, id: string, edge = false) {
++  if (e.ctrlKey || e.metaKey) {
++    const list = edge ? links : picked
++    list.value = list.value.includes(id) ? list.value.filter(v => v !== id) : [...list.value, id]
++    return
++  }
++  picked.value = edge ? [] : [id]
++  links.value = edge ? [id] : []
++}
++import type { Point } from './types'
++const box = ref<{ pointer: number, a: Point, b: Point } | null>(null)
++const rect = computed(() => {
++  if (!box.value) return null
++  const { a, b } = box.value
++  return { x: Math.min(a.x, b.x), y: Math.min(a.y, b.y),
++    width: Math.abs(a.x - b.x), height: Math.abs(a.y - b.y) }
++})
+ </script>
+
+@@ -167,9 +206,11 @@
+       <svg class="wires">
          <g v-for="line in lines" :key="line.edge.id">
-           <path :d="path(line.start, line.end)" />
--          <path v-if="guides" stroke-dasharray="3 4" opacity=".45"
--            :d="'M'+line.start.x+' '+line.start.y+' h36 M'+line.end.x+' '+line.end.y+' h-36'" />
--          <circle v-for="p in [line.start, line.end]" :key="p.x" :cx="p.x" :cy="p.y" r="5" fill="#ef7153" />
+-          <path :d="path(line.start, line.end)" />
++          <path :d="path(line.start, line.end)" class="edge" :class="{ selected: links.includes(line.edge.id) }"
++            @pointerdown.stop="choose($event, line.edge.id, true)" />
          </g>
+         <path v-if="preview" :d="preview" stroke-dasharray="5 4" />
++        <rect v-if="rect" v-bind="rect" fill="#7365ff22" stroke="#7365ff" />
        </svg>
--      <div v-for="node in nodes" :key="node.id" class="card"
-+      <div v-for="node in nodes" :key="node.id" class="card" @pointerdown="start($event, node)" @pointermove="move" @pointerup="end"
+-      <div v-for="node in nodes" :key="node.id" class="card" @pointerdown="start($event, node)" @pointermove="move" @pointerup="end"
++      <div v-for="node in nodes" :key="node.id" class="card" :class="{ selected: picked.includes(node.id) }" @pointerdown="start($event, node)" @pointermove="move" @pointerup="end"
+         @pointercancel="end" @lostpointercapture="end"
          :style="{ left: node.x + 'px', top: node.y + 'px' }">
-         <DefaultNode :label="node.label" />
-@@ -64,3 +72,4 @@
- .guides { background-image: radial-gradient(#ccd3e8 1px, transparent 1px); background-size: 16px 16px; }
- .card { position: absolute; box-sizing: border-box; width: 84px; height: 42px; margin-bottom: 6px; display: grid; place-items: center; background: white; border: 1px solid #9489ef; border-radius: 9px; box-shadow: 0 3px 8px #534ca817; pointer-events: auto; }
-+.card { touch-action: none; user-select: none; cursor: grab; }
+@@ -198,3 +239,6 @@
+ .in { left: -7px; }
+ .out { right: -7px; background: #6847db; }
++.edge { pointer-events: stroke; cursor: pointer; }
++.card.selected { outline: 2px solid #6049e3; background: #f0eeff; }
++.wires .selected { stroke: #dc5c27; stroke-width: 4; }
  </style>
 ## 5.2
 --- Flow.vue
 +++ Flow.vue
-@@ -21,6 +21,9 @@
+@@ -15,8 +15,10 @@
  }))
  const status = ref('等待按下')
-+let drag: { id: string, pointer: number, left: number, top: number, x: number, y: number } | null = null
++let origins: FlowNode[] = []
+ let drag: { id: string, pointer: number, left: number, top: number, x: number, y: number } | null = null
  function start(e: PointerEvent, node: FlowNode) {
--  status.value = e.type + ' ' + node.id
-+  if (drag || e.button !== 0) return
-+  drag = { id: node.id, pointer: e.pointerId, left: e.clientX, top: e.clientY, x: node.x, y: node.y }
-+  status.value = '起点 ' + drag.left + ', ' + drag.top
- }
- function move(e: PointerEvent) {
-@@ -28,4 +31,6 @@
+   if (box.value || draft.value || hand || drag || e.button !== 0) return
+-  choose(e, node.id)
++  if (e.ctrlKey || e.metaKey || !picked.value.includes(node.id)) choose(e, node.id)
++  origins = nodes.value.filter(n => picked.value.includes(n.id))
+   if (e.ctrlKey || e.metaKey) return
+   const target = e.currentTarget as HTMLElement
+@@ -30,9 +32,15 @@
+   const dy = (e.clientY - drag.top) / zoom.value
+   const { left, top, right, bottom } = visible()
+-  const x = bounded.value ? Math.max(left, Math.min(right - 84, drag.x + dx)) : drag.x + dx
+-  const y = bounded.value ? Math.max(top, Math.min(bottom - 42, drag.y + dy)) : drag.y + dy
+-  const id = drag.id
+-  nodes.value = nodes.value.map(n => n.id === id ? { ...n, x, y } : n)
+-  status.value = '目标 ' + x + ', ' + y
++  const minX = Math.max(...origins.map(n => left - n.x))
++  const maxX = Math.min(...origins.map(n => right - n.x - 84))
++  const minY = Math.max(...origins.map(n => top - n.y))
++  const maxY = Math.min(...origins.map(n => bottom - n.y - 42))
++  const x = bounded.value ? Math.max(minX, Math.min(maxX, dx)) : dx
++  const y = bounded.value ? Math.max(minY, Math.min(maxY, dy)) : dy
++  nodes.value = nodes.value.map(n => {
++    const start = origins.find(item => item.id === n.id)
++    return start ? { ...n, x: start.x + x, y: start.y + y } : n
++  })
++  status.value = '组位移 ' + x + ', ' + y
  }
  function end(e: PointerEvent) {
-+  if (drag?.pointer !== e.pointerId) return
-+  drag = null
-   status.value = e.type
- }
 ## 5.3
 --- Flow.vue
 +++ Flow.vue
-@@ -28,5 +28,8 @@
- }
- function move(e: PointerEvent) {
--  if (e.buttons) status.value = e.type
-+  if (!drag || e.pointerId !== drag.pointer) return
-+  const dx = e.clientX - drag.left
-+  const dy = e.clientY - drag.top
-+  status.value = '位移 ' + dx + ', ' + dy
- }
- function end(e: PointerEvent) {
-## 5.4
---- Flow.vue
-+++ Flow.vue
-@@ -31,5 +31,7 @@
-   const dx = e.clientX - drag.left
-   const dy = e.clientY - drag.top
--  status.value = '位移 ' + dx + ', ' + dy
-+  const x = drag.x + dx
-+  const y = drag.y + dy
-+  status.value = '目标 ' + x + ', ' + y
- }
- function end(e: PointerEvent) {
-## 5.5
---- Flow.vue
-+++ Flow.vue
-@@ -33,4 +33,6 @@
-   const x = drag.x + dx
-   const y = drag.y + dy
-+  const id = drag.id
-+  nodes.value = nodes.value.map(n => n.id === id ? { ...n, x, y } : n)
-   status.value = '目标 ' + x + ', ' + y
- }
-## 5.6
---- Flow.vue
-+++ Flow.vue
-@@ -24,4 +24,6 @@
- function start(e: PointerEvent, node: FlowNode) {
-   if (drag || e.button !== 0) return
-+  const target = e.currentTarget as HTMLElement
-+  target.setPointerCapture(e.pointerId)
-   drag = { id: node.id, pointer: e.pointerId, left: e.clientX, top: e.clientY, x: node.x, y: node.y }
-   status.value = '起点 ' + drag.left + ', ' + drag.top
-## 5.7
---- Flow.vue
-+++ Flow.vue
-@@ -65,4 +65,5 @@
-       </svg>
-       <div v-for="node in nodes" :key="node.id" class="card" @pointerdown="start($event, node)" @pointermove="move" @pointerup="end"
-+        @pointercancel="end" @lostpointercapture="end"
-         :style="{ left: node.x + 'px', top: node.y + 'px' }">
-         <DefaultNode :label="node.label" />
-## 5.8
---- Flow.vue
-+++ Flow.vue
-@@ -33,6 +33,8 @@
-   const dx = e.clientX - drag.left
-   const dy = e.clientY - drag.top
--  const x = drag.x + dx
--  const y = drag.y + dy
-+  const w = board.value!.clientWidth
-+  const h = board.value!.clientHeight
-+  const x = bounded.value ? Math.max(0, Math.min(w - 84, drag.x + dx)) : drag.x + dx
-+  const y = bounded.value ? Math.max(0, Math.min(h - 42, drag.y + dy)) : drag.y + dy
-   const id = drag.id
-   nodes.value = nodes.value.map(n => n.id === id ? { ...n, x, y } : n)
-@@ -44,4 +46,6 @@
-   status.value = e.type
- }
-+const board = ref<HTMLElement>()
-+const bounded = ref(true)
+@@ -20,5 +20,6 @@
+   if (box.value || draft.value || hand || drag || e.button !== 0) return
+   if (e.ctrlKey || e.metaKey || !picked.value.includes(node.id)) choose(e, node.id)
+-  origins = nodes.value.filter(n => picked.value.includes(n.id))
++  if (locked.value) return
++  origins = selectable.value ? nodes.value.filter(n => picked.value.includes(n.id)) : [node]
+   if (e.ctrlKey || e.metaKey) return
+   const target = e.currentTarget as HTMLElement
+@@ -60,6 +61,7 @@
+   picked.value = []
+   links.value = []
++  board.value?.focus({ preventScroll: true })
+   moved = false
+-  if (e.shiftKey) {
++  if (selectable.value && e.shiftKey) {
+     box.value = { pointer: e.pointerId, a: world(e), b: world(e) }
+     moved = true
+@@ -144,5 +146,5 @@
+ const draft = ref<{ from: string, pointer: number, point: { x: number, y: number } } | null>(null)
+ function connect(e: PointerEvent, node: FlowNode) {
+-  if (draft.value || drag || hand || e.button !== 0) return
++  if (locked.value || box.value || draft.value || drag || hand || e.button !== 0) return
+   board.value!.setPointerCapture(e.pointerId)
+   moved = true
+@@ -184,4 +186,6 @@
+ const links = ref<string[]>([])
+ function choose(e: PointerEvent, id: string, edge = false) {
++  board.value?.focus({ preventScroll: true })
++  if (!selectable.value) return
+   if (e.ctrlKey || e.metaKey) {
+     const list = edge ? links : picked
+@@ -200,4 +204,15 @@
+     width: Math.abs(a.x - b.x), height: Math.abs(a.y - b.y) }
+ })
++function remove() {
++  if (locked.value || drag || hand || box.value || draft.value) return
++  const ids = picked.value
++  edges.value = edges.value.filter(l => !links.value.includes(l.id) &&
++    !ids.includes(l.source) && !ids.includes(l.target))
++  nodes.value = nodes.value.filter(n => !ids.includes(n.id))
++  links.value = []
++  picked.value = []
++}
++const locked = ref(false)
++const selectable = ref(true)
  </script>
 
-@@ -56,6 +60,7 @@
-     <button @click="hide = !hide">模拟缺失终点</button>
-     <output>{{ status }}</output>
-+    <button @click="bounded = !bounded">{{ bounded ? "限制边界" : "允许越界" }}</button>
+@@ -208,6 +223,9 @@
+     <button @click="zoom = zoom === 1 ? 2 : 1">{{ zoom.toFixed(2) }} ×</button>
+     <button @click="fit">适配</button>
++    <button @click="remove">删除选中</button>
++    <button @click="locked = !locked">{{ locked ? '解锁' : '只读' }}</button>
++    <button @click="selectable = !selectable; picked = []; links = []">{{ selectable ? '关闭选择' : '开启选择' }}</button>
    </header>
--  <div class="board" :class="{ guides }">
-+  <div ref="board" class="board" :class="{ guides }">
-     <div class="world">
-       <svg class="wires">
+-  <div ref="board" class="board" @wheel.prevent="wheel" @pointerdown.self="beginPan" @pointermove="movePan($event); inspect($event)" @pointerup="stopPan($event); finish($event)" @pointercancel="stopPan($event); finish($event)"
++  <div ref="board" class="board" tabindex="0" @keydown.delete.self.prevent="remove" @wheel.prevent="wheel" @pointerdown.self="beginPan" @pointermove="movePan($event); inspect($event)" @pointerup="stopPan($event); finish($event)" @pointercancel="stopPan($event); finish($event)"
+     @lostpointercapture="stopPan($event); finish($event)" @click.self="!moved && (status = '空白点击')" :class="{ guides }">
+     <div class="world" :style="{ transform: `translate(${pan.x}px, ${pan.y}px) scale(${zoom})` }">

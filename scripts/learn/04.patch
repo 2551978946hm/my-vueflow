@@ -1,150 +1,175 @@
 ## 4.1
---- App.vue
-+++ App.vue
-@@ -17,5 +17,5 @@
-     <input v-model="title" aria-label="流程名称" />
-     <strong>{{ title }}</strong>
--    <Flow v-model:nodes="nodes" />
-+    <Flow v-model:nodes="nodes" v-model:edges="edges" />
-     <small>{{ nodes.length }} 个节点 · {{ edges.length }} 条边</small>
-   </div>
---- Flow.vue
-+++ Flow.vue
-@@ -1,5 +1,5 @@
- <script setup lang="ts">
--import { ref } from 'vue'
--import type { FlowNode } from './types'
-+import { computed, ref } from 'vue'
-+import type { FlowNode, FlowEdge } from './types'
- const nodes = defineModel<FlowNode[]>('nodes', { required: true })
- const guides = ref(true)
-@@ -10,4 +10,6 @@
-     : n)
- }
-+const edges = defineModel<FlowEdge[]>('edges', { required: true })
-+const byId = computed(() => new Map(nodes.value.map(n => [n.id, n])))
- </script>
-
-@@ -18,4 +20,5 @@
-     <button @click="rename">改名并移动</button>
-     <button @click="nodes = [...nodes].reverse()">反转顺序</button>
-+    <span v-for="e in edges" :key="e.id">{{ byId.get(e.source)?.label }} → {{ byId.get(e.target)?.label }}</span>
-   </header>
-   <div class="board" :class="{ guides }">
-## 4.2
---- Flow.vue
-+++ Flow.vue
-@@ -12,4 +12,11 @@
- const edges = defineModel<FlowEdge[]>('edges', { required: true })
- const byId = computed(() => new Map(nodes.value.map(n => [n.id, n])))
-+import { port } from './geometry'
-+const lines = computed(() => edges.value.flatMap(edge => {
-+  const a = byId.value.get(edge.source)
-+  const b = byId.value.get(edge.target)
-+  if (!a || !b) return []
-+  return [{ edge, start: port(a, true), end: port(b, false) }]
-+}))
- </script>
-
-@@ -24,5 +31,9 @@
-   <div class="board" :class="{ guides }">
-     <div class="world">
--      <svg class="wires"></svg>
-+      <svg class="wires">
-+        <g v-for="line in lines" :key="line.edge.id">
-+          <circle v-for="p in [line.start, line.end]" :key="p.x" :cx="p.x" :cy="p.y" r="5" fill="#ef7153" />
-+        </g>
-+      </svg>
-       <div v-for="node in nodes" :key="node.id" class="card"
-         :style="{ left: node.x + 'px', top: node.y + 'px' }">
---- geometry.ts
-+++ geometry.ts
-@@ -0,0 +1,5 @@
-+import type { FlowNode, Point } from './types'
-+
-+export function port(n: FlowNode, out: boolean): Point {
-+  return { x: n.x + (out ? 84 : 0), y: n.y + 21 }
-+}
-## 4.3
---- Flow.vue
-+++ Flow.vue
-@@ -33,4 +33,5 @@
-       <svg class="wires">
-         <g v-for="line in lines" :key="line.edge.id">
-+          <line :x1="line.start.x" :y1="line.start.y" :x2="line.end.x" :y2="line.end.y" stroke="#6553cb" />
-           <circle v-for="p in [line.start, line.end]" :key="p.x" :cx="p.x" :cy="p.y" r="5" fill="#ef7153" />
-         </g>
-## 4.4
 --- Flow.vue
 +++ Flow.vue
 @@ -12,5 +12,5 @@
- const edges = defineModel<FlowEdge[]>('edges', { required: true })
- const byId = computed(() => new Map(nodes.value.map(n => [n.id, n])))
--import { port } from './geometry'
-+import { port, path } from './geometry'
- const lines = computed(() => edges.value.flatMap(edge => {
-   const a = byId.value.get(edge.source)
-@@ -33,5 +33,5 @@
-       <svg class="wires">
-         <g v-for="line in lines" :key="line.edge.id">
--          <line :x1="line.start.x" :y1="line.start.y" :x2="line.end.x" :y2="line.end.y" stroke="#6553cb" />
-+          <path :d="path(line.start, line.end)" />
-           <circle v-for="p in [line.start, line.end]" :key="p.x" :cx="p.x" :cy="p.y" r="5" fill="#ef7153" />
+   const b = byId.value.get(edge.target)
+   if (!a || !b) return []
+-  return [{ edge, start: port(a, true), end: port(b, false) }]
++  return [{ edge, start: port(a, 'out'), end: port(b, 'in') }]
+ }))
+ const status = ref('等待按下')
+@@ -74,4 +74,8 @@
+ }
+ function inspect(e: PointerEvent) {
++  if (draft.value?.pointer === e.pointerId) {
++    draft.value.point = world(e)
++    return
++  }
+   if (!drag && !hand) status.value = '局部 ' + local(e).x.toFixed() + ' / 画布 ' + world(e).x.toFixed(1)
+ }
+@@ -110,16 +114,32 @@
+   pan.value = { x: (el.clientWidth - w * z) / 2 - x * z, y: (el.clientHeight - h * z) / 2 - y * z }
+ }
++const draft = ref<{ from: string, pointer: number, point: { x: number, y: number } } | null>(null)
++function connect(e: PointerEvent, node: FlowNode) {
++  if (draft.value || drag || hand || e.button !== 0) return
++  board.value!.setPointerCapture(e.pointerId)
++  moved = true
++  draft.value = { from: node.id, pointer: e.pointerId, point: world(e) }
++  status.value = '从 ' + node.label + ' 出发'
++}
++function finish(e: PointerEvent) {
++  if (draft.value?.pointer !== e.pointerId) return
++  draft.value = null
++  status.value = '已放开'
++}
++const preview = computed(() => {
++  const d = draft.value
++  const n = d && byId.value.get(d.from)
++  return d && n ? path(port(n, 'out'), d.point) : ''
++})
+ </script>
+
+ <template>
+   <header>
+-    <button @click="guides = !guides">辅助线</button>
+     <output>{{ status }}</output>
+-    <button @click="bounded = !bounded">{{ bounded ? "限制边界" : "允许越界" }}</button>
+     <button @click="reset">复位</button>
+     <button @click="zoom = zoom === 1 ? 2 : 1">{{ zoom.toFixed(2) }} ×</button>
+     <button @click="fit">适配</button>
+   </header>
+-  <div ref="board" class="board" @wheel.prevent="wheel" @pointerdown.self="beginPan" @pointermove="movePan($event); inspect($event)" @pointerup="stopPan" @pointercancel="stopPan"
++  <div ref="board" class="board" @wheel.prevent="wheel" @pointerdown.self="beginPan" @pointermove="movePan($event); inspect($event)" @pointerup="stopPan($event); finish($event)" @pointercancel="stopPan"
+     @lostpointercapture="stopPan" @click.self="!moved && (status = '空白点击')" :class="{ guides }">
+     <div class="world" :style="{ transform: `translate(${pan.x}px, ${pan.y}px) scale(${zoom})` }">
+@@ -128,8 +148,11 @@
+           <path :d="path(line.start, line.end)" />
          </g>
++        <path v-if="preview" :d="preview" stroke-dasharray="5 4" />
+       </svg>
+       <div v-for="node in nodes" :key="node.id" class="card" @pointerdown="start($event, node)" @pointermove="move" @pointerup="end"
+         @pointercancel="end" @lostpointercapture="end"
+         :style="{ left: node.x + 'px', top: node.y + 'px' }">
++        <i class="socket in" :data-in="node.id" @pointerdown.stop />
++        <i class="socket out" @pointerdown.stop="connect($event, node)" />
+         <DefaultNode :label="node.label" />
+       </div>
+@@ -151,3 +174,6 @@
+ .card { touch-action: none; user-select: none; cursor: grab; }
+ .board { touch-action: none; user-select: none; }
++.socket { position: absolute; width: 14px; height: 14px; top: 50%; transform: translateY(-50%); border-radius: 50%; cursor: crosshair; background: #0b9884; }
++.in { left: -7px; }
++.out { right: -7px; background: #6847db; }
+ </style>
 --- geometry.ts
 +++ geometry.ts
-@@ -1,2 +1,6 @@
-+export function path(a: Point, b: Point) {
-+  return `M ${a.x} ${a.y} L ${b.x} ${b.y}`
-+}
-+
+@@ -6,5 +6,5 @@
  import type { FlowNode, Point } from './types'
 
-## 4.5
---- Flow.vue
-+++ Flow.vue
-@@ -34,4 +34,6 @@
-         <g v-for="line in lines" :key="line.edge.id">
-           <path :d="path(line.start, line.end)" />
-+          <path v-if="guides" stroke-dasharray="3 4" opacity=".45"
-+            :d="'M'+line.start.x+' '+line.start.y+' h36 M'+line.end.x+' '+line.end.y+' h-36'" />
-           <circle v-for="p in [line.start, line.end]" :key="p.x" :cx="p.x" :cy="p.y" r="5" fill="#ef7153" />
-         </g>
---- geometry.ts
-+++ geometry.ts
-@@ -1,4 +1,5 @@
- export function path(a: Point, b: Point) {
--  return `M ${a.x} ${a.y} L ${b.x} ${b.y}`
-+  const bend = Math.max(36, Math.abs(b.x - a.x) / 2)
-+  return `M ${a.x} ${a.y} C ${a.x + bend} ${a.y}, ${b.x - bend} ${b.y}, ${b.x} ${b.y}`
+-export function port(n: FlowNode, out: boolean): Point {
+-  return { x: n.x + (out ? 84 : 0), y: n.y + 21 }
++export function port(n: FlowNode, side: 'in' | 'out'): Point {
++  return { x: n.x + (side === 'out' ? 84 : 0), y: n.y + 21 }
  }
+--- types.ts
++++ types.ts
+@@ -10,4 +10,6 @@
+   source: string
+   target: string
++  sourceHandle?: string
++  targetHandle?: string
+ }
+ export interface FlowEdge extends Connection {
+## 4.2
+--- Flow.vue
++++ Flow.vue
+@@ -124,6 +124,19 @@
+ function finish(e: PointerEvent) {
+   if (draft.value?.pointer !== e.pointerId) return
++  const source = draft.value.from
+   draft.value = null
+-  status.value = '已放开'
++  const hit = document.elementFromPoint(e.clientX, e.clientY)
++  const input = hit?.closest<HTMLElement>('[data-in]')
++  const target = input && board.value!.contains(input) ? input.dataset.in : undefined
++  if (!target || target === source || !byId.value.has(target) || !byId.value.has(source)) {
++    status.value = '无效连接'
++    return
++  }
++  const edge = { id: crypto.randomUUID(), source, target, sourceHandle: 'out', targetHandle: 'in' }
++  if (edges.value.some(item => key(item) === key(edge))) {
++    status.value = '连接已存在'
++    return
++  }
++  status.value = '可以连接'
+ }
+ const preview = computed(() => {
+@@ -132,4 +145,7 @@
+   return d && n ? path(port(n, 'out'), d.point) : ''
+ })
++function key(edge: FlowEdge) {
++  return JSON.stringify([edge.source, edge.sourceHandle ?? 'out', edge.target, edge.targetHandle ?? 'in'])
++}
+ </script>
 
-## 4.6
+## 4.3
 --- Flow.vue
 +++ Flow.vue
-@@ -28,4 +28,5 @@
-     <button @click="nodes = [...nodes].reverse()">反转顺序</button>
-     <span v-for="e in edges" :key="e.id">{{ byId.get(e.source)?.label }} → {{ byId.get(e.target)?.label }}</span>
-+    <button @click="nodes = nodes.map(n => n.id === 'b' ? { ...n, y: n.y === 112 ? 12 : 112 } : n)">移动审批</button>
+@@ -17,5 +17,5 @@
+ let drag: { id: string, pointer: number, left: number, top: number, x: number, y: number } | null = null
+ function start(e: PointerEvent, node: FlowNode) {
+-  if (hand || drag || e.button !== 0) return
++  if (draft.value || hand || drag || e.button !== 0) return
+   const target = e.currentTarget as HTMLElement
+   target.setPointerCapture(e.pointerId)
+@@ -46,5 +46,5 @@
+ function beginPan(e: PointerEvent) {
+   if (e.button !== 0 || drag) return
+-  if (hand) return
++  if (hand || draft.value) return
+   board.value!.setPointerCapture(e.pointerId)
+   moved = false
+@@ -85,5 +85,5 @@
+ }
+ function wheel(e: WheelEvent) {
+-  if (drag || hand) return
++  if (drag || hand || draft.value) return
+   const unit = e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? board.value!.clientHeight : 1
+   const factor = Math.exp(-e.deltaY * unit * 0.002)
+@@ -126,4 +126,8 @@
+   const source = draft.value.from
+   draft.value = null
++  if (e.type !== 'pointerup') {
++    status.value = '取消连接'
++    return
++  }
+   const hit = document.elementFromPoint(e.clientX, e.clientY)
+   const input = hit?.closest<HTMLElement>('[data-in]')
+@@ -138,5 +142,6 @@
+     return
+   }
+-  status.value = '可以连接'
++  edges.value = [...edges.value, edge]
++  status.value = '已连接'
+ }
+ const preview = computed(() => {
+@@ -157,6 +162,6 @@
+     <button @click="fit">适配</button>
    </header>
-   <div class="board" :class="{ guides }">
-## 4.7
---- Flow.vue
-+++ Flow.vue
-@@ -13,8 +13,9 @@
- const byId = computed(() => new Map(nodes.value.map(n => [n.id, n])))
- import { port, path } from './geometry'
-+const hide = ref(false)
- const lines = computed(() => edges.value.flatMap(edge => {
-   const a = byId.value.get(edge.source)
-   const b = byId.value.get(edge.target)
--  if (!a || !b) return []
-+  if (!a || !b || hide.value) return []
-   return [{ edge, start: port(a, true), end: port(b, false) }]
- }))
-@@ -29,4 +30,5 @@
-     <span v-for="e in edges" :key="e.id">{{ byId.get(e.source)?.label }} → {{ byId.get(e.target)?.label }}</span>
-     <button @click="nodes = nodes.map(n => n.id === 'b' ? { ...n, y: n.y === 112 ? 12 : 112 } : n)">移动审批</button>
-+    <button @click="hide = !hide">模拟缺失终点</button>
-   </header>
-   <div class="board" :class="{ guides }">
+-  <div ref="board" class="board" @wheel.prevent="wheel" @pointerdown.self="beginPan" @pointermove="movePan($event); inspect($event)" @pointerup="stopPan($event); finish($event)" @pointercancel="stopPan"
+-    @lostpointercapture="stopPan" @click.self="!moved && (status = '空白点击')" :class="{ guides }">
++  <div ref="board" class="board" @wheel.prevent="wheel" @pointerdown.self="beginPan" @pointermove="movePan($event); inspect($event)" @pointerup="stopPan($event); finish($event)" @pointercancel="stopPan($event); finish($event)"
++    @lostpointercapture="stopPan($event); finish($event)" @click.self="!moved && (status = '空白点击')" :class="{ guides }">
+     <div class="world" :style="{ transform: `translate(${pan.x}px, ${pan.y}px) scale(${zoom})` }">
+       <svg class="wires">

@@ -1,213 +1,118 @@
 ## 8.1
 --- Flow.vue
 +++ Flow.vue
-@@ -134,4 +134,6 @@
-         @pointercancel="end" @lostpointercapture="end"
-         :style="{ left: node.x + 'px', top: node.y + 'px' }">
-+        <i class="socket in" :data-in="node.id" @pointerdown.stop />
-+        <i class="socket out" @pointerdown.stop />
-         <DefaultNode :label="node.label" />
-       </div>
-@@ -156,3 +158,6 @@
- .card { touch-action: none; user-select: none; cursor: grab; }
- .board { touch-action: none; user-select: none; }
-+.socket { position: absolute; width: 14px; height: 14px; top: 50%; transform: translateY(-50%); border-radius: 50%; cursor: crosshair; background: #0b9884; }
-+.in { left: -7px; }
-+.out { right: -7px; background: #6847db; }
- </style>
---- types.ts
-+++ types.ts
-@@ -10,4 +10,6 @@
-   source: string
-   target: string
-+  sourceHandle?: string
-+  targetHandle?: string
+@@ -259,4 +259,8 @@
+   return edge.type && Object.hasOwn(edgeTypes, edge.type) ? edgeTypes[edge.type] : BaseEdge
  }
- export interface FlowEdge extends Connection {
++import MiniMap from './MiniMap.vue'
++import { provide } from 'vue'
++import { flowKey } from './context'
++provide(flowKey, { nodes, picked, nodeHeight, visible })
+ </script>
+
+@@ -296,4 +300,5 @@
+       </div>
+     </div>
++    <MiniMap />
+   </div>
+ </template>
+--- MiniMap.vue
++++ MiniMap.vue
+@@ -0,0 +1,14 @@
++<script setup lang="ts">
++import { inject, computed } from 'vue'
++import { flowKey } from './context'
++const { nodes, picked, nodeHeight, visible } = inject(flowKey)!
++</script>
++<template>
++  <svg class="map" viewBox="0 0 400 300" aria-label="小地图">
++    <rect v-for="n in nodes" :key="n.id" :x="n.x" :y="n.y" width="84" :height="nodeHeight(n)"
++      :fill="picked.includes(n.id) ? '#e67738' : '#8276db'" />
++  </svg>
++</template>
++<style scoped>
++.map { position: absolute; bottom: 8px; right: 8px; width: 24%; height: 70px; pointer-events: none; background: #f0effbec; border: 1px solid #b7b5df; border-radius: 6px; }
++</style>
+--- context.ts
++++ context.ts
+@@ -0,0 +1,8 @@
++import type { InjectionKey, Ref } from 'vue'
++import type { FlowNode } from './types'
++export const flowKey: InjectionKey<{
++  nodes: Ref<FlowNode[]>
++  picked: Ref<string[]>
++  nodeHeight: (node: FlowNode) => number
++  visible: () => { left: number, top: number, right: number, bottom: number }
++}> = Symbol('flow')
 ## 8.2
 --- Flow.vue
 +++ Flow.vue
-@@ -12,5 +12,5 @@
-   const b = byId.value.get(edge.target)
-   if (!a || !b) return []
--  return [{ edge, start: port(a, true), end: port(b, false) }]
-+  return [{ edge, start: port(a, 'out'), end: port(b, 'in') }]
- }))
- const status = ref('等待按下')
-@@ -122,4 +122,5 @@
-     <button @click="zoom = zoom === 1 ? 2 : 1">{{ zoom.toFixed(2) }} ×</button>
-     <button @click="fit">适配</button>
-+    <span>紫色输出 → 绿色输入</span>
-   </header>
-   <div ref="board" class="board" @wheel.prevent="wheel" @pointerdown.self="beginPan" @pointermove="movePan($event); inspect($event)" @pointerup="stopPan" @pointercancel="stopPan"
---- geometry.ts
-+++ geometry.ts
-@@ -6,5 +6,5 @@
- import type { FlowNode, Point } from './types'
-
--export function port(n: FlowNode, out: boolean): Point {
--  return { x: n.x + (out ? 84 : 0), y: n.y + 21 }
-+export function port(n: FlowNode, side: 'in' | 'out'): Point {
-+  return { x: n.x + (side === 'out' ? 84 : 0), y: n.y + 21 }
+@@ -125,5 +125,6 @@
  }
+ function visible() {
+-  const el = board.value!
++  const el = board.value
++  if (!el) return { left: 0, top: 0, right: 400, bottom: 300 }
+   const z = zoom.value
+   return {
+--- MiniMap.vue
++++ MiniMap.vue
+@@ -3,9 +3,21 @@
+ import { flowKey } from './context'
+ const { nodes, picked, nodeHeight, visible } = inject(flowKey)!
++const view = computed(() => visible())
++const bounds = computed(() => {
++  const list = nodes.value
++  const x = Math.min(view.value.left, ...list.map(n => n.x))
++  const y = Math.min(view.value.top, ...list.map(n => n.y))
++  const right = Math.max(view.value.right, ...list.map(n => n.x + 84))
++  const bottom = Math.max(view.value.bottom, ...list.map(n => n.y + nodeHeight(n)))
++  const pad = Math.max(right - x, bottom - y) * 0.05
++  return [x - pad, y - pad, right - x + 2 * pad, bottom - y + 2 * pad]
++})
+ </script>
+ <template>
+-  <svg class="map" viewBox="0 0 400 300" aria-label="小地图">
++  <svg class="map" :viewBox="bounds.join(' ')" aria-label="小地图">
+     <rect v-for="n in nodes" :key="n.id" :x="n.x" :y="n.y" width="84" :height="nodeHeight(n)"
+       :fill="picked.includes(n.id) ? '#e67738' : '#8276db'" />
++    <rect :x="view.left" :y="view.top" :width="view.right - view.left" :height="view.bottom - view.top"
++      fill="none" stroke="#5245bf" stroke-width="2" vector-effect="non-scaling-stroke" />
+   </svg>
+ </template>
 ## 8.3
 --- Flow.vue
 +++ Flow.vue
-@@ -110,4 +110,17 @@
-   pan.value = { x: (el.clientWidth - w * z) / 2 - x * z, y: (el.clientHeight - h * z) / 2 - y * z }
- }
-+const draft = ref<{ from: string, pointer: number, point: { x: number, y: number } } | null>(null)
-+function connect(e: PointerEvent, node: FlowNode) {
-+  if (draft.value || drag || hand || e.button !== 0) return
-+  board.value!.setPointerCapture(e.pointerId)
-+  moved = true
-+  draft.value = { from: node.id, pointer: e.pointerId, point: world(e) }
-+  status.value = '从 ' + node.label + ' 出发'
-+}
-+function finish(e: PointerEvent) {
-+  if (draft.value?.pointer !== e.pointerId) return
-+  draft.value = null
-+  status.value = '已放开'
-+}
- </script>
-
-@@ -124,5 +137,5 @@
-     <span>紫色输出 → 绿色输入</span>
-   </header>
--  <div ref="board" class="board" @wheel.prevent="wheel" @pointerdown.self="beginPan" @pointermove="movePan($event); inspect($event)" @pointerup="stopPan" @pointercancel="stopPan"
-+  <div ref="board" class="board" @wheel.prevent="wheel" @pointerdown.self="beginPan" @pointermove="movePan($event); inspect($event)" @pointerup="stopPan($event); finish($event)" @pointercancel="stopPan"
-     @lostpointercapture="stopPan" @click.self="!moved && (status = '空白点击')" :class="{ guides }">
-     <div class="world" :style="{ transform: `translate(${pan.x}px, ${pan.y}px) scale(${zoom})` }">
-@@ -136,5 +149,5 @@
-         :style="{ left: node.x + 'px', top: node.y + 'px' }">
-         <i class="socket in" :data-in="node.id" @pointerdown.stop />
--        <i class="socket out" @pointerdown.stop />
-+        <i class="socket out" @pointerdown.stop="connect($event, node)" />
-         <DefaultNode :label="node.label" />
-       </div>
-## 8.4
---- Flow.vue
-+++ Flow.vue
-@@ -74,4 +74,8 @@
- }
- function inspect(e: PointerEvent) {
-+  if (draft.value?.pointer === e.pointerId) {
-+    draft.value.point = world(e)
-+    return
-+  }
-   if (!drag && !hand) status.value = '局部 ' + local(e).x.toFixed() + ' / 画布 ' + world(e).x.toFixed(1)
- }
-@@ -123,4 +127,9 @@
-   status.value = '已放开'
- }
-+const preview = computed(() => {
-+  const d = draft.value
-+  const n = d && byId.value.get(d.from)
-+  return d && n ? path(port(n, 'out'), d.point) : ''
-+})
- </script>
-
-@@ -144,4 +153,5 @@
-           <path :d="path(line.start, line.end)" />
-         </g>
-+        <path v-if="preview" :d="preview" stroke-dasharray="5 4" />
-       </svg>
-       <div v-for="node in nodes" :key="node.id" class="card" @pointerdown="start($event, node)" @pointermove="move" @pointerup="end"
-## 8.5
---- Flow.vue
-+++ Flow.vue
-@@ -125,5 +125,8 @@
-   if (draft.value?.pointer !== e.pointerId) return
-   draft.value = null
--  status.value = '已放开'
-+  const hit = document.elementFromPoint(e.clientX, e.clientY)
-+  const input = hit?.closest<HTMLElement>('[data-in]')
-+  const target = input && board.value!.contains(input) ? input.dataset.in : undefined
-+  status.value = target ? '命中 ' + target : '未命中'
- }
- const preview = computed(() => {
-## 8.6
---- Flow.vue
-+++ Flow.vue
-@@ -124,9 +124,19 @@
- function finish(e: PointerEvent) {
-   if (draft.value?.pointer !== e.pointerId) return
-+  const source = draft.value.from
-   draft.value = null
-   const hit = document.elementFromPoint(e.clientX, e.clientY)
-   const input = hit?.closest<HTMLElement>('[data-in]')
-   const target = input && board.value!.contains(input) ? input.dataset.in : undefined
--  status.value = target ? '命中 ' + target : '未命中'
-+  if (!target || target === source || !byId.value.has(target) || !byId.value.has(source)) {
-+    status.value = '无效连接'
-+    return
-+  }
-+  const edge = { id: crypto.randomUUID(), source, target, sourceHandle: 'out', targetHandle: 'in' }
-+  if (edges.value.some(item => key(item) === key(edge))) {
-+    status.value = '连接已存在'
-+    return
-+  }
-+  status.value = '可以连接'
- }
- const preview = computed(() => {
-@@ -135,4 +145,7 @@
-   return d && n ? path(port(n, 'out'), d.point) : ''
- })
-+function key(edge: FlowEdge) {
-+  return JSON.stringify([edge.source, edge.sourceHandle ?? 'out', edge.target, edge.targetHandle ?? 'in'])
-+}
- </script>
-
-## 8.7
---- Flow.vue
-+++ Flow.vue
-@@ -126,4 +126,8 @@
-   const source = draft.value.from
-   draft.value = null
-+  if (e.type !== 'pointerup') {
-+    status.value = '取消连接'
-+    return
-+  }
-   const hit = document.elementFromPoint(e.clientX, e.clientY)
-   const input = hit?.closest<HTMLElement>('[data-in]')
-@@ -138,5 +142,6 @@
-     return
+@@ -130,6 +130,6 @@
+   return {
+     left: -pan.value.x / z, top: -pan.value.y / z,
+-    right: (el.clientWidth - pan.value.x) / z,
+-    bottom: (el.clientHeight - pan.value.y) / z,
++    right: (size.value.w - pan.value.x) / z,
++    bottom: (size.value.h - pan.value.y) / z,
    }
--  status.value = '可以连接'
-+  edges.value = [...edges.value, edge]
-+  status.value = '已连接'
  }
- const preview = computed(() => {
-@@ -162,6 +167,6 @@
-     <span>紫色输出 → 绿色输入</span>
-   </header>
--  <div ref="board" class="board" @wheel.prevent="wheel" @pointerdown.self="beginPan" @pointermove="movePan($event); inspect($event)" @pointerup="stopPan($event); finish($event)" @pointercancel="stopPan"
--    @lostpointercapture="stopPan" @click.self="!moved && (status = '空白点击')" :class="{ guides }">
-+  <div ref="board" class="board" @wheel.prevent="wheel" @pointerdown.self="beginPan" @pointermove="movePan($event); inspect($event)" @pointerup="stopPan($event); finish($event)" @pointercancel="stopPan($event); finish($event)"
-+    @lostpointercapture="stopPan($event); finish($event)" @click.self="!moved && (status = '空白点击')" :class="{ guides }">
-     <div class="world" :style="{ transform: `translate(${pan.x}px, ${pan.y}px) scale(${zoom})` }">
-       <svg class="wires">
-## 8.8
---- Flow.vue
-+++ Flow.vue
-@@ -17,5 +17,5 @@
- let drag: { id: string, pointer: number, left: number, top: number, x: number, y: number } | null = null
- function start(e: PointerEvent, node: FlowNode) {
--  if (hand || drag || e.button !== 0) return
-+  if (draft.value || hand || drag || e.button !== 0) return
-   const target = e.currentTarget as HTMLElement
-   target.setPointerCapture(e.pointerId)
-@@ -46,5 +46,5 @@
- function beginPan(e: PointerEvent) {
-   if (e.button !== 0 || drag) return
--  if (hand) return
-+  if (hand || draft.value) return
-   board.value!.setPointerCapture(e.pointerId)
-   moved = false
-@@ -85,5 +85,5 @@
- }
- function wheel(e: WheelEvent) {
--  if (drag || hand) return
-+  if (drag || hand || draft.value) return
-   const unit = e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? board.value!.clientHeight : 1
-   const factor = Math.exp(-e.deltaY * unit * 0.002)
+@@ -264,4 +264,15 @@
+ import { flowKey } from './context'
+ provide(flowKey, { nodes, picked, nodeHeight, visible })
++import { onMounted, onBeforeUnmount } from 'vue'
++const size = ref({ w: 400, h: 300 })
++let resize: ResizeObserver
++onMounted(() => {
++  const el = board.value!
++  resize = new ResizeObserver(() => {
++    size.value = { w: el.clientWidth, h: el.clientHeight }
++  })
++  resize.observe(el)
++})
++onBeforeUnmount(() => resize?.disconnect())
+ </script>
+
+--- MiniMap.vue
++++ MiniMap.vue
+@@ -5,4 +5,5 @@
+ const view = computed(() => visible())
+ const bounds = computed(() => {
++  if (view.value.right <= view.value.left || view.value.bottom <= view.value.top) return [0, 0, 1, 1]
+   const list = nodes.value
+   const x = Math.min(view.value.left, ...list.map(n => n.x))

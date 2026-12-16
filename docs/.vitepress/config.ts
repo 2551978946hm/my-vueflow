@@ -79,21 +79,16 @@ for (const { text, link, title, index, pages } of sections) {
 }
 
 const chapters = [
-  '搭建第一个能运行的项目',
-  '创建画布与图层',
-  '让数据变成节点',
-  '从直线到贝塞尔曲线',
-  '拖动节点，连线跟随',
-  '平移画布',
-  '以指针为中心缩放',
-  '从连接点拖出新边',
-  '选中、框选与删除',
-  '自定义节点与动态尺寸',
-  '自定义边、标签与点击范围',
+  '节点、端点与连线',
+  '拖动节点与平移画布',
+  '坐标换算与缩放',
+  '拖线建边',
+  '框选、组拖与删除',
+  '自定义节点与端口',
+  '自定义边与命中区域',
   '小地图与可见区域',
-  '事件与异步钩子',
-  '把交互逻辑拆成组合函数',
-  '封装组件库并从外部使用',
+  '事件与异步校验',
+  '实例隔离与流程图 API',
 ].map((title, index) => {
   const id = String(index + 1).padStart(2, '0')
   return { text: id + ' ' + title, link: '/learn/' + id }
@@ -101,10 +96,10 @@ const chapters = [
 nav.splice(2, 0, { text: '手写教程', link: '/learn/' })
 sidebar['/learn/'] = [
   { text: '从零手写', items: [{ text: '学习路线', link: '/learn/' }] },
-  { text: '基础篇', items: chapters.slice(0, 4) },
-  { text: '交互篇', items: chapters.slice(4, 9) },
-  { text: '进阶篇', items: chapters.slice(9, 13) },
-  { text: '架构篇', items: chapters.slice(13) },
+  { text: '图形与视口', items: chapters.slice(0, 3) },
+  { text: '编辑交互', items: chapters.slice(3, 5) },
+  { text: '自定义渲染', items: chapters.slice(5, 8) },
+  { text: '状态与接口', items: chapters.slice(8, 10) },
 ]
 
 export default defineConfig({
