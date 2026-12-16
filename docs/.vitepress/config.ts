@@ -83,7 +83,7 @@ sidebar['/learn/'] = [{
   text: '从零手写',
   items: [
     { text: '教程目录', link: '/learn/' },
-    { text: '01 从节点数据到画布渲染', link: '/learn/01' },
+    { text: '01 节点的定义、渲染与拖拽', link: '/learn/01' },
   ],
 }]
 
