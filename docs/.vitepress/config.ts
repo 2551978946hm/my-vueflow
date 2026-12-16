@@ -85,6 +85,7 @@ sidebar['/learn/'] = [{
     { text: '教程目录', link: '/learn/' },
     { text: '01 节点的定义、渲染、选中与拖拽', link: '/learn/01' },
     { text: '02 连接点的定义与渲染', link: '/learn/02' },
+    { text: '03 边的定义、渲染与贝塞尔曲线', link: '/learn/03' },
   ],
 }]
 
