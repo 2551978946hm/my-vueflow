@@ -90,18 +90,3 @@
  }
  .card {
    position: absolute;
-## 3.3
---- App.vue
-+++ App.vue
-@@ -32,7 +32,10 @@
- })
-
- function getPath(start: Point, end: Point) {
--  return `M ${start.x} ${start.y} L ${end.x} ${end.y}`
-+  const offset = Math.max(40, Math.abs(end.x - start.x) / 2)
-+  const c1 = { x: start.x + offset, y: start.y }
-+  const c2 = { x: end.x - offset, y: end.y }
-+  return `M ${start.x} ${start.y} C ${c1.x} ${c1.y} ${c2.x} ${c2.y} ${end.x} ${end.y}`
- }
-
- const selectedId = ref<string | null>(null)

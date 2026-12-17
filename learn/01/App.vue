@@ -1,0 +1,105 @@
+<script setup lang="ts">
+import { ref } from 'vue'
+import type { FlowNode } from './types'
+
+const nodes = ref<FlowNode[]>([
+  { id: 'a', label: '提交', x: 24, y: 40 },
+  { id: 'b', label: '审核', x: 132, y: 136 },
+  { id: 'c', label: '归档', x: 24, y: 232 },
+])
+
+const selectedId = ref<string | null>(null)
+
+type DragStart = {
+  id: number
+  node: FlowNode
+  clientX: number
+  clientY: number
+  x: number
+  y: number
+}
+
+let drag: DragStart | null = null
+
+function start(e: PointerEvent, node: FlowNode) {
+  if (drag || e.button !== 0) return
+  selectedId.value = node.id
+  drag = {
+    id: e.pointerId,
+    node,
+    clientX: e.clientX, clientY: e.clientY,
+    x: node.x, y: node.y,
+  }
+}
+
+function getNodePosition(start: DragStart, e: PointerEvent) {
+  const dx = e.clientX - start.clientX
+  const dy = e.clientY - start.clientY
+
+  // * 位移从按下时算起，始终加在节点的起始坐标上，避免重复累加。
+  return { x: start.x + dx, y: start.y + dy }
+}
+
+function move(e: PointerEvent) {
+  if (!drag || drag.id !== e.pointerId) return
+  const { x, y } = getNodePosition(drag, e)
+  const board = e.currentTarget as HTMLElement
+  drag.node.x = Math.max(0, Math.min(x, board.clientWidth - 84))
+  drag.node.y = Math.max(0, Math.min(y, board.clientHeight - 42))
+}
+
+function end(e: PointerEvent) {
+  if (drag?.id === e.pointerId) drag = null
+}
+</script>
+
+<template>
+  <div
+    class="board"
+    @pointerdown.self.left="selectedId = null"
+    @pointermove="move"
+    @pointerup="end"
+  >
+    <div
+      v-for="node in nodes"
+      :key="node.id"
+      class="card"
+      :class="{ selected: selectedId === node.id }"
+      :style="{ left: node.x + 'px', top: node.y + 'px' }"
+      @pointerdown="start($event, node)"
+    >
+      {{ node.label }}
+    </div>
+  </div>
+</template>
+
+<style scoped>
+.board {
+  position: relative;
+  height: 320px;
+  overflow: hidden;
+  background: white radial-gradient(#ccd3e8 1px, transparent 1px) 0 0 / 16px 16px;
+}
+.card {
+  position: absolute;
+  cursor: grab;
+  user-select: none;
+  display: grid;
+  place-items: center;
+  box-sizing: border-box;
+  width: 84px;
+  height: 42px;
+  border: 1px solid #9489ef;
+  border-radius: 9px;
+  background: white;
+  color: #253456;
+  font: 600 14px system-ui;
+  box-shadow: 0 3px 8px #534ca817;
+}
+.card:active { z-index: 1; cursor: grabbing; }
+.card.selected {
+  border-color: #635bff;
+  background: #eeedff;
+  box-shadow: 0 0 0 3px #635bff33;
+}
+</style>
