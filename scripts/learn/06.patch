@@ -1,0 +1,23 @@
+## 6.1
+--- App.vue
++++ App.vue
+@@ -140,6 +140,11 @@
+ function end(e: PointerEvent) {
+   if (drag?.id === e.pointerId) drag = null
+ }
++
++function cancelInteraction(e: PointerEvent) {
++  end(e)
++  clearConnection(e)
++}
+ </script>
+
+ <template>
+@@ -149,6 +154,7 @@
+     @pointerdown.self="start($event)"
+     @pointermove="pending ? moveConnection($event) : move($event)"
+     @pointerup="pending ? finishConnection($event) : end($event)"
++    @pointerleave="cancelInteraction"
+   >
+     <div
+       class="viewport"
