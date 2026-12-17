@@ -43,9 +43,8 @@ function getNodePosition(start: DragStart, e: PointerEvent) {
 function move(e: PointerEvent) {
   if (!drag || drag.id !== e.pointerId) return
   const { x, y } = getNodePosition(drag, e)
-  const board = e.currentTarget as HTMLElement
-  drag.node.x = Math.max(0, Math.min(x, board.clientWidth - 84))
-  drag.node.y = Math.max(0, Math.min(y, board.clientHeight - 42))
+  drag.node.x = x
+  drag.node.y = y
 }
 
 function end(e: PointerEvent) {
