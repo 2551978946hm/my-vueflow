@@ -23,7 +23,7 @@
 
  const handles: HandleProps[] = [
    { id: 'in', type: 'target', position: 'left' },
-@@ -13,14 +13,13 @@
+@@ -13,10 +13,9 @@
    { id: 'c', label: '抄送', x: 184, y: 232 },
  ])
 
@@ -37,10 +37,6 @@
 
  const edgePoints = computed(() => {
    const byId = new Map(nodes.value.map(node => [node.id, node]))
-   return edges.value.flatMap(edge => {
-     const source = byId.get(edge.source)
-     const target = byId.get(edge.target)
-     if (!source || !target) return []
 @@ -51,8 +50,21 @@
 
  let drag: DragStart | null = null
@@ -73,7 +69,7 @@
 +    ref="board"
 +    class="board"
 +    @pointerdown.self.left="selectedId = null"
-+    @lostpointercapture="clearConnection"
++    @pointerup="clearConnection"
 +  >
      <svg class="edges" aria-hidden="true">
        <path
@@ -119,7 +115,7 @@
      class="board"
      @pointerdown.self.left="selectedId = null"
 +    @pointermove="moveConnection"
-     @lostpointercapture="clearConnection"
+     @pointerup="clearConnection"
    >
      <svg class="edges" aria-hidden="true">
 @@ -110,6 +118,11 @@
@@ -137,7 +133,7 @@
 ## 4.4
 --- App.vue
 +++ App.vue
-@@ -64,6 +64,21 @@
+@@ -64,6 +64,22 @@
    if (!current || current.pointerId !== e.pointerId || !board.value) return
    const rect = board.value.getBoundingClientRect()
    current.end = { x: e.clientX - rect.left, y: e.clientY - rect.top }
@@ -150,23 +146,25 @@
 +  if (!current || current.pointerId !== e.pointerId || !board.value) return
 +
 +  const hit = document.elementFromPoint(e.clientX, e.clientY)
-+  if (!(hit instanceof HTMLElement) || !board.value.contains(hit)) return
-+  const target = hit.dataset.target
-+  if (!target) return
-+
-+  edges.value.push({ id: `edge-${nextEdgeId++}`, source: current.source, target })
++  const target = hit instanceof HTMLElement && board.value.contains(hit)
++    ? hit.dataset.target
++    : undefined
++  if (target) {
++    edges.value.push({ id: `edge-${nextEdgeId++}`, source: current.source, target })
++  }
 +  clearConnection(e)
  }
 
  function clearConnection(e: PointerEvent) {
-@@ -111,6 +126,7 @@
+@@ -111,7 +127,7 @@
      class="board"
      @pointerdown.self.left="selectedId = null"
      @pointermove="moveConnection"
+-    @pointerup="clearConnection"
 +    @pointerup="finishConnection"
-     @lostpointercapture="clearConnection"
    >
      <svg class="edges" aria-hidden="true">
+       <path
 @@ -140,6 +156,7 @@
          v-for="handle in handles"
          :key="handle.id"
@@ -194,22 +192,18 @@
    board.value.setPointerCapture(e.pointerId)
    const start = { x: node.x + 83, y: node.y + 21 }
    pending.value = { pointerId: e.pointerId, source: node.id, start, end: start }
-@@ -73,12 +75,22 @@
-   if (!current || current.pointerId !== e.pointerId || !board.value) return
-
-   const hit = document.elementFromPoint(e.clientX, e.clientY)
--  if (!(hit instanceof HTMLElement) || !board.value.contains(hit)) return
--  const target = hit.dataset.target
--  if (!target) return
-+  const target = hit instanceof HTMLElement && board.value.contains(hit)
-+    ? hit.dataset.target
-+    : undefined
+@@ -76,10 +78,19 @@
+   const target = hit instanceof HTMLElement && board.value.contains(hit)
+     ? hit.dataset.target
+     : undefined
+-  if (target) {
+-    edges.value.push({ id: `edge-${nextEdgeId++}`, source: current.source, target })
 +  if (!target) {
 +    cancelConnection(e)
 +    return
-+  }
-
-   edges.value.push({ id: `edge-${nextEdgeId++}`, source: current.source, target })
+   }
++
++  edges.value.push({ id: `edge-${nextEdgeId++}`, source: current.source, target })
    clearConnection(e)
 +}
 +
@@ -220,12 +214,12 @@
  }
 
  function clearConnection(e: PointerEvent) {
-@@ -127,8 +139,10 @@
+@@ -128,7 +139,10 @@
      @pointerdown.self.left="selectedId = null"
      @pointermove="moveConnection"
      @pointerup="finishConnection"
 +    @pointercancel="cancelConnection"
-     @lostpointercapture="clearConnection"
++    @lostpointercapture="clearConnection"
    >
 +    <span class="notice" role="status">{{ message }}</span>
      <svg class="edges" aria-hidden="true">
