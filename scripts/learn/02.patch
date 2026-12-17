@@ -30,7 +30,7 @@
 
  const nodes = ref<FlowNode[]>([
    { id: 'a', label: '提交', x: 24, y: 40 },
-@@ -70,6 +75,12 @@
+@@ -69,6 +74,12 @@
        @pointerdown="start($event, node)"
      >
        {{ node.label }}
@@ -43,7 +43,7 @@
      </div>
    </div>
  </template>
-@@ -103,4 +114,19 @@
+@@ -102,4 +113,19 @@
    background: #eeedff;
    box-shadow: 0 0 0 3px #635bff33;
  }

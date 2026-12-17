@@ -150,7 +150,7 @@
 ## 1.4
 --- App.vue
 +++ App.vue
-@@ -4,14 +4,60 @@
+@@ -4,14 +4,59 @@
 
  const node = ref<FlowNode>({ id: 'a', label: '提交', x: 24, y: 40 })
  const selectedId = ref<string | null>(null)
@@ -203,7 +203,6 @@
 +    @pointerdown.self.left="selectedId = null"
 +    @pointermove="move"
 +    @pointerup="end"
-+    @pointerleave="end"
 +  >
      <div
        class="card"
@@ -213,7 +212,7 @@
        :style="{ left: node.x + 'px', top: node.y + 'px' }"
      >
        {{ node.label }}
-@@ -28,7 +74,8 @@
+@@ -28,7 +73,8 @@
  }
  .card {
    position: absolute;
@@ -223,7 +222,7 @@
    display: grid;
    place-items: center;
    box-sizing: border-box;
-@@ -41,6 +88,7 @@
+@@ -41,6 +87,7 @@
    font: 600 14px system-ui;
    box-shadow: 0 3px 8px #534ca817;
  }
@@ -282,8 +281,8 @@
  }
 
  function end(e: PointerEvent) {
-@@ -55,10 +62,12 @@
-     @pointerleave="end"
+@@ -54,10 +61,12 @@
+     @pointerup="end"
    >
      <div
 +      v-for="node in nodes"
@@ -296,7 +295,7 @@
      >
        {{ node.label }}
      </div>
-@@ -88,7 +97,7 @@
+@@ -87,7 +96,7 @@
    font: 600 14px system-ui;
    box-shadow: 0 3px 8px #534ca817;
  }
