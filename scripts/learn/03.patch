@@ -59,10 +59,10 @@
 
  const selectedId = ref<string | null>(null)
 
-@@ -63,6 +85,13 @@
-
- <template>
-   <div class="board" @pointerdown.self.left="selectedId = null">
+@@ -66,6 +88,13 @@
+     @pointerup="end"
+     @pointerleave="end"
+   >
 +    <svg class="edges" aria-hidden="true">
 +      <path
 +        v-for="edge in edgePoints"
@@ -73,7 +73,7 @@
      <div
        v-for="node in nodes"
        :key="node.id"
-@@ -90,6 +119,16 @@
+@@ -91,6 +120,16 @@
    height: 320px;
    overflow: hidden;
    background: white radial-gradient(#ccd3e8 1px, transparent 1px) 0 0 / 16px 16px;

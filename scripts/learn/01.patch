@@ -150,7 +150,7 @@
 ## 1.4
 --- App.vue
 +++ App.vue
-@@ -4,6 +4,49 @@
+@@ -4,14 +4,60 @@
 
  const node = ref<FlowNode>({ id: 'a', label: '提交', x: 24, y: 40 })
  const selectedId = ref<string | null>(null)
@@ -168,8 +168,6 @@
 +function start(e: PointerEvent) {
 +  if (drag || e.button !== 0) return
 +  selectedId.value = node.value.id
-+  const card = e.currentTarget as HTMLElement
-+  card.setPointerCapture(e.pointerId)
 +  drag = {
 +    id: e.pointerId,
 +    clientX: e.clientX, clientY: e.clientY,
@@ -188,10 +186,9 @@
 +function move(e: PointerEvent) {
 +  if (!drag || drag.id !== e.pointerId) return
 +  const { x, y } = getNodePosition(drag, e)
-+  const card = e.currentTarget as HTMLElement
-+  const board = card.parentElement!
-+  node.value.x = Math.max(0, Math.min(x, board.clientWidth - card.offsetWidth))
-+  node.value.y = Math.max(0, Math.min(y, board.clientHeight - card.offsetHeight))
++  const board = e.currentTarget as HTMLElement
++  node.value.x = Math.max(0, Math.min(x, board.clientWidth - 84))
++  node.value.y = Math.max(0, Math.min(y, board.clientHeight - 42))
 +}
 +
 +function end(e: PointerEvent) {
@@ -200,18 +197,23 @@
  </script>
 
  <template>
-@@ -11,7 +54,9 @@
+-  <div class="board" @pointerdown.self.left="selectedId = null">
++  <div
++    class="board"
++    @pointerdown.self.left="selectedId = null"
++    @pointermove="move"
++    @pointerup="end"
++    @pointerleave="end"
++  >
      <div
        class="card"
        :class="{ selected: selectedId === node.id }"
 -      @pointerdown.left="selectedId = node.id"
 +      @pointerdown="start"
-+      @pointermove="move"
-+      @pointerup="end"
        :style="{ left: node.x + 'px', top: node.y + 'px' }"
      >
        {{ node.label }}
-@@ -28,7 +73,8 @@
+@@ -28,7 +74,8 @@
  }
  .card {
    position: absolute;
@@ -221,7 +223,7 @@
    display: grid;
    place-items: center;
    box-sizing: border-box;
-@@ -41,6 +87,7 @@
+@@ -41,6 +88,7 @@
    font: 600 14px system-ui;
    box-shadow: 0 3px 8px #534ca817;
  }
@@ -251,7 +253,7 @@
    clientX: number
    clientY: number
    x: number
-@@ -15,15 +21,16 @@
+@@ -15,13 +21,14 @@
 
  let drag: DragStart | null = null
 
@@ -260,8 +262,6 @@
    if (drag || e.button !== 0) return
 -  selectedId.value = node.value.id
 +  selectedId.value = node.id
-   const card = e.currentTarget as HTMLElement
-   card.setPointerCapture(e.pointerId)
    drag = {
      id: e.pointerId,
 +    node,
@@ -271,35 +271,32 @@
    }
  }
 
-@@ -40,8 +47,8 @@
+@@ -37,8 +44,8 @@
+   if (!drag || drag.id !== e.pointerId) return
    const { x, y } = getNodePosition(drag, e)
-   const card = e.currentTarget as HTMLElement
-   const board = card.parentElement!
--  node.value.x = Math.max(0, Math.min(x, board.clientWidth - card.offsetWidth))
--  node.value.y = Math.max(0, Math.min(y, board.clientHeight - card.offsetHeight))
-+  drag.node.x = Math.max(0, Math.min(x, board.clientWidth - card.offsetWidth))
-+  drag.node.y = Math.max(0, Math.min(y, board.clientHeight - card.offsetHeight))
+   const board = e.currentTarget as HTMLElement
+-  node.value.x = Math.max(0, Math.min(x, board.clientWidth - 84))
+-  node.value.y = Math.max(0, Math.min(y, board.clientHeight - 42))
++  drag.node.x = Math.max(0, Math.min(x, board.clientWidth - 84))
++  drag.node.y = Math.max(0, Math.min(y, board.clientHeight - 42))
  }
 
  function end(e: PointerEvent) {
-@@ -52,12 +59,14 @@
- <template>
-   <div class="board" @pointerdown.self.left="selectedId = null">
+@@ -55,10 +62,12 @@
+     @pointerleave="end"
+   >
      <div
 +      v-for="node in nodes"
 +      :key="node.id"
        class="card"
        :class="{ selected: selectedId === node.id }"
 -      @pointerdown="start"
-+      :style="{ left: node.x + 'px', top: node.y + 'px' }"
+       :style="{ left: node.x + 'px', top: node.y + 'px' }"
 +      @pointerdown="start($event, node)"
-       @pointermove="move"
-       @pointerup="end"
--      :style="{ left: node.x + 'px', top: node.y + 'px' }"
      >
        {{ node.label }}
      </div>
-@@ -87,7 +96,7 @@
+@@ -88,7 +97,7 @@
    font: 600 14px system-ui;
    box-shadow: 0 3px 8px #534ca817;
  }
