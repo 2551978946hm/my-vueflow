@@ -62,7 +62,7 @@
    const { x, y } = getNodePosition(drag, e)
    const board = e.currentTarget as HTMLElement
    drag.node.x = Math.max(0, Math.min(x, board.clientWidth - 84))
-@@ -116,41 +124,48 @@
+@@ -116,41 +124,46 @@
  <template>
    <div
      class="board"
@@ -70,8 +70,6 @@
 +    @pointerdown.self="start($event)"
      @pointermove="pending ? moveConnection($event) : move($event)"
      @pointerup="pending ? finishConnection($event) : end($event)"
-+    @pointerleave="pending ? clearConnection($event) : end($event)"
-+    @pointercancel="pending ? clearConnection($event) : end($event)"
    >
 -    <svg class="edges" aria-hidden="true">
 -      <path
@@ -141,7 +139,7 @@
      </div>
    </div>
  </template>
-@@ -162,7 +177,13 @@
+@@ -162,7 +175,13 @@
    overflow: hidden;
    background: white radial-gradient(#ccd3e8 1px, transparent 1px) 0 0 / 16px 16px;
  }
@@ -155,7 +153,7 @@
    position: absolute;
    inset: 0;
    width: 100%;
-@@ -173,6 +194,7 @@
+@@ -173,6 +192,7 @@
    stroke-width: 2;
  }
  .card {
@@ -180,7 +178,7 @@
 
  function beginConnection(e: PointerEvent, node: FlowNode, handle: HandleProps) {
    if (handle.type !== 'source' || e.button !== 0) return
-@@ -124,6 +131,7 @@
+@@ -124,13 +131,14 @@
  <template>
    <div
      class="board"
@@ -188,7 +186,6 @@
      @pointerdown.self="start($event)"
      @pointermove="pending ? moveConnection($event) : move($event)"
      @pointerup="pending ? finishConnection($event) : end($event)"
-@@ -132,7 +140,7 @@
    >
      <div
        class="viewport"
@@ -197,7 +194,7 @@
      >
        <svg class="edges" aria-hidden="true">
          <path
-@@ -178,6 +186,7 @@
+@@ -176,6 +184,7 @@
    background: white radial-gradient(#ccd3e8 1px, transparent 1px) 0 0 / 16px 16px;
  }
  .viewport {

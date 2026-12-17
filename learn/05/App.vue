@@ -149,8 +149,6 @@ function end(e: PointerEvent) {
     @pointerdown.self="start($event)"
     @pointermove="pending ? moveConnection($event) : move($event)"
     @pointerup="pending ? finishConnection($event) : end($event)"
-    @pointerleave="pending ? clearConnection($event) : end($event)"
-    @pointercancel="pending ? clearConnection($event) : end($event)"
   >
     <div
       class="viewport"
