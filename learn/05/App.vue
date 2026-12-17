@@ -63,8 +63,8 @@ function toFlow(point: Point): Point {
 
 function onWheel(e: WheelEvent) {
   if (drag || pending.value || e.deltaY === 0) return
-  const factor = e.deltaY < 0 ? 1.1 : 1 / 1.1
-  const zoom = Math.min(2, Math.max(0.5, viewport.value.zoom * factor))
+  const step = e.deltaY < 0 ? 0.1 : -0.1
+  const zoom = Math.min(2, Math.max(0.5, viewport.value.zoom + step))
   const mouse = boardPoint(e)
   const anchor = toFlow(mouse)
   viewport.value = {
