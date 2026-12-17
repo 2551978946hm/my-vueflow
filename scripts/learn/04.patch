@@ -27,18 +27,17 @@
    { id: 'c', label: '抄送', x: 184, y: 232 },
  ])
 
--const edges: FlowEdge[] = [
+-const edges = ref<FlowEdge[]>([
 -  { id: 'a-b', source: 'a', target: 'b' },
 -  { id: 'a-c', source: 'a', target: 'c' },
--]
+-])
 +const edges = ref<FlowEdge[]>([])
 +const board = ref<HTMLDivElement | null>(null)
 +const pending = ref<PendingConnection | null>(null)
 
  const edgePoints = computed(() => {
    const byId = new Map(nodes.value.map(node => [node.id, node]))
--  return edges.flatMap(edge => {
-+  return edges.value.flatMap(edge => {
+   return edges.value.flatMap(edge => {
      const source = byId.get(edge.source)
      const target = byId.get(edge.target)
      if (!source || !target) return []
