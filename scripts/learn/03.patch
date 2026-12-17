@@ -59,7 +59,7 @@
 
  const selectedId = ref<string | null>(null)
 
-@@ -65,6 +87,13 @@
+@@ -64,6 +86,13 @@
      @pointermove="move"
      @pointerup="end"
    >
@@ -73,7 +73,7 @@
      <div
        v-for="node in nodes"
        :key="node.id"
-@@ -90,6 +119,16 @@
+@@ -89,6 +118,16 @@
    height: 320px;
    overflow: hidden;
    background: white radial-gradient(#ccd3e8 1px, transparent 1px) 0 0 / 16px 16px;

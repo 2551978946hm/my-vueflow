@@ -1,0 +1,236 @@
+## 5.1
+--- types.ts
++++ types.ts
+@@ -28,3 +28,7 @@
+   start: Point
+   end: Point
+ }
++
++export interface Viewport extends Point {
++  zoom: number
++}
+## 5.2
+--- App.vue
++++ App.vue
+@@ -1,6 +1,8 @@
+ <script setup lang="ts">
+ import { computed, ref } from 'vue'
+-import type { FlowEdge, FlowNode, HandleProps, PendingConnection, Point } from './types'
++import type { FlowEdge, FlowNode, HandleProps, PendingConnection, Point, Viewport } from './types'
++
++const viewport = ref<Viewport>({ x: 0, y: 0, zoom: 1 })
+
+ const handles: HandleProps[] = [
+   { id: 'in', type: 'target', position: 'left' },
+@@ -40,7 +42,7 @@
+
+ type DragStart = {
+   id: number
+-  node: FlowNode
++  node?: FlowNode
+   clientX: number
+   clientY: number
+   x: number
+@@ -81,14 +83,15 @@
+   if (pending.value?.pointerId === e.pointerId) pending.value = null
+ }
+
+-function start(e: PointerEvent, node: FlowNode) {
++function start(e: PointerEvent, node?: FlowNode) {
+   if (drag || pending.value || e.button !== 0) return
+-  selectedId.value = node.id
++  selectedId.value = node?.id ?? null
++  const origin = node ?? viewport.value
+   drag = {
+     id: e.pointerId,
+     node,
+     clientX: e.clientX, clientY: e.clientY,
+-    x: node.x, y: node.y,
++    x: origin.x, y: origin.y,
+   }
+ }
+
+@@ -102,6 +105,11 @@
+
+ function move(e: PointerEvent) {
+   if (!drag || drag.id !== e.pointerId) return
++  if (!drag.node) {
++    viewport.value.x = drag.x + (e.clientX - drag.clientX)
++    viewport.value.y = drag.y + (e.clientY - drag.clientY)
++    return
++  }
+   const { x, y } = getNodePosition(drag, e)
+   drag.node.x = x
+   drag.node.y = y
+@@ -115,41 +123,46 @@
+ <template>
+   <div
+     class="board"
+-    @pointerdown.self.left="selectedId = null"
++    @pointerdown.self="start($event)"
+     @pointermove="pending ? moveConnection($event) : move($event)"
+     @pointerup="pending ? finishConnection($event) : end($event)"
+   >
+-    <svg class="edges" aria-hidden="true">
+-      <path
+-        v-for="edge in edgePoints"
+-        :key="edge.id"
+-        :d="getPath(edge.start, edge.end)"
+-      />
+-      <path
+-        v-if="pending"
+-        :d="getPath(pending.start, pending.end)"
+-        stroke-dasharray="6 4"
+-      />
+-    </svg>
+     <div
+-      v-for="node in nodes"
+-      :key="node.id"
+-      class="card"
+-      :class="{ selected: selectedId === node.id }"
+-      :style="{ left: node.x + 'px', top: node.y + 'px' }"
+-      @pointerdown="start($event, node)"
++      class="viewport"
++      :style="{ transform: `translate(${viewport.x}px, ${viewport.y}px)` }"
+     >
+-      {{ node.label }}
+-      <span
+-        v-for="handle in handles"
+-        :key="handle.id"
+-        class="handle"
+-        :data-target="handle.type === 'target' ? node.id : undefined"
+-        :class="[handle.type, handle.position, {
+-          connecting: handle.type === 'source' && pending?.source === node.id
+-        }]"
+-        @pointerdown.stop="beginConnection($event, node, handle)"
+-      />
++      <svg class="edges" aria-hidden="true">
++        <path
++          v-for="edge in edgePoints"
++          :key="edge.id"
++          :d="getPath(edge.start, edge.end)"
++        />
++        <path
++          v-if="pending"
++          :d="getPath(pending.start, pending.end)"
++          stroke-dasharray="6 4"
++        />
++      </svg>
++      <div
++        v-for="node in nodes"
++        :key="node.id"
++        class="card"
++        :class="{ selected: selectedId === node.id }"
++        :style="{ left: node.x + 'px', top: node.y + 'px' }"
++        @pointerdown="start($event, node)"
++      >
++        {{ node.label }}
++        <span
++          v-for="handle in handles"
++          :key="handle.id"
++          class="handle"
++          :data-target="handle.type === 'target' ? node.id : undefined"
++          :class="[handle.type, handle.position, {
++            connecting: handle.type === 'source' && pending?.source === node.id
++          }]"
++          @pointerdown.stop="beginConnection($event, node, handle)"
++        />
++      </div>
+     </div>
+   </div>
+ </template>
+@@ -161,7 +174,13 @@
+   overflow: hidden;
+   background: white radial-gradient(#ccd3e8 1px, transparent 1px) 0 0 / 16px 16px;
+ }
++.viewport {
++  position: absolute;
++  inset: 0;
++  pointer-events: none;
++}
+ .edges {
++  overflow: visible;
+   position: absolute;
+   inset: 0;
+   width: 100%;
+@@ -172,6 +191,7 @@
+   stroke-width: 2;
+ }
+ .card {
++  pointer-events: auto;
+   position: absolute;
+   cursor: grab;
+   user-select: none;
+## 5.3
+--- App.vue
++++ App.vue
+@@ -50,6 +50,13 @@
+ }
+
+ let drag: DragStart | null = null
++
++function onWheel(e: WheelEvent) {
++  if (drag || pending.value || e.deltaY === 0) return
++  const step = e.deltaY < 0 ? 0.1 : -0.1
++  const zoom = Math.min(2, Math.max(0.5, viewport.value.zoom + step))
++  viewport.value.zoom = zoom
++}
+
+ function beginConnection(e: PointerEvent, node: FlowNode, handle: HandleProps) {
+   if (handle.type !== 'source' || e.button !== 0) return
+@@ -123,13 +130,14 @@
+ <template>
+   <div
+     class="board"
++    @wheel.prevent="onWheel"
+     @pointerdown.self="start($event)"
+     @pointermove="pending ? moveConnection($event) : move($event)"
+     @pointerup="pending ? finishConnection($event) : end($event)"
+   >
+     <div
+       class="viewport"
+-      :style="{ transform: `translate(${viewport.x}px, ${viewport.y}px)` }"
++      :style="{ transform: `translate(${viewport.x}px, ${viewport.y}px) scale(${viewport.zoom})` }"
+     >
+       <svg class="edges" aria-hidden="true">
+         <path
+@@ -175,6 +183,7 @@
+   background: white radial-gradient(#ccd3e8 1px, transparent 1px) 0 0 / 16px 16px;
+ }
+ .viewport {
++  transform-origin: 0 0;
+   position: absolute;
+   inset: 0;
+   pointer-events: none;
+## 5.4
+--- App.vue
++++ App.vue
+@@ -51,11 +51,27 @@
+
+ let drag: DragStart | null = null
+
++function boardPoint(e: MouseEvent): Point {
++  const rect = (e.currentTarget as HTMLElement).getBoundingClientRect()
++  return { x: e.clientX - rect.left, y: e.clientY - rect.top }
++}
++
++function toFlow(point: Point): Point {
++  const { x, y, zoom } = viewport.value
++  return { x: (point.x - x) / zoom, y: (point.y - y) / zoom }
++}
++
+ function onWheel(e: WheelEvent) {
+   if (drag || pending.value || e.deltaY === 0) return
+   const step = e.deltaY < 0 ? 0.1 : -0.1
+   const zoom = Math.min(2, Math.max(0.5, viewport.value.zoom + step))
+-  viewport.value.zoom = zoom
++  const mouse = boardPoint(e)
++  const anchor = toFlow(mouse)
++  viewport.value = {
++    x: mouse.x - anchor.x * zoom,
++    y: mouse.y - anchor.y * zoom,
++    zoom,
++  }
+ }
+
+ function beginConnection(e: PointerEvent, node: FlowNode, handle: HandleProps) {

@@ -95,7 +95,7 @@
 ## 1.4
 --- App.vue
 +++ App.vue
-@@ -4,14 +4,59 @@
+@@ -4,14 +4,58 @@
 
  const node = ref<FlowNode>({ id: 'a', label: '提交', x: 24, y: 40 })
  const selectedId = ref<string | null>(null)
@@ -131,9 +131,8 @@
 +function move(e: PointerEvent) {
 +  if (!drag || drag.id !== e.pointerId) return
 +  const { x, y } = getNodePosition(drag, e)
-+  const board = e.currentTarget as HTMLElement
-+  node.value.x = Math.max(0, Math.min(x, board.clientWidth - 84))
-+  node.value.y = Math.max(0, Math.min(y, board.clientHeight - 42))
++  node.value.x = x
++  node.value.y = y
 +}
 +
 +function end(e: PointerEvent) {
@@ -157,7 +156,7 @@
        :style="{ left: node.x + 'px', top: node.y + 'px' }"
      >
        {{ node.label }}
-@@ -28,7 +73,8 @@
+@@ -28,7 +72,8 @@
  }
  .card {
    position: absolute;
@@ -167,7 +166,7 @@
    display: grid;
    place-items: center;
    box-sizing: border-box;
-@@ -41,6 +87,7 @@
+@@ -41,6 +86,7 @@
    font: 600 14px system-ui;
    box-shadow: 0 3px 8px #534ca817;
  }
