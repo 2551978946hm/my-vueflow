@@ -1,0 +1,126 @@
+## 4.1
+--- types.ts
++++ types.ts
+@@ -21,3 +21,10 @@
+   source: string
+   target: string
+ }
++
++export interface PendingConnection {
++  pointerId: number
++  source: string
++  start: Point
++  end: Point
++}
+## 4.2
+--- App.vue
++++ App.vue
+@@ -1,6 +1,6 @@
+ <script setup lang="ts">
+ import { computed, ref } from 'vue'
+-import type { FlowEdge, FlowNode, HandleProps, Point } from './types'
++import type { FlowEdge, FlowNode, HandleProps, PendingConnection, Point } from './types'
+
+ const handles: HandleProps[] = [
+   { id: 'in', type: 'target', position: 'left' },
+@@ -13,10 +13,8 @@
+   { id: 'c', label: '抄送', x: 184, y: 232 },
+ ])
+
+-const edges = ref<FlowEdge[]>([
+-  { id: 'a-b', source: 'a', target: 'b' },
+-  { id: 'a-c', source: 'a', target: 'c' },
+-])
++const edges = ref<FlowEdge[]>([])
++const pending = ref<PendingConnection | null>(null)
+
+ const edgePoints = computed(() => {
+   const byId = new Map(nodes.value.map(node => [node.id, node]))
+@@ -51,8 +49,20 @@
+
+ let drag: DragStart | null = null
+
++function beginConnection(e: PointerEvent, node: FlowNode, handle: HandleProps) {
++  if (handle.type !== 'source' || e.button !== 0) return
++  if (drag || pending.value) return
++
++  const start = { x: node.x + 83, y: node.y + 21 }
++  pending.value = { pointerId: e.pointerId, source: node.id, start, end: start }
++}
++
++function clearConnection(e: PointerEvent) {
++  if (pending.value?.pointerId === e.pointerId) pending.value = null
++}
++
+ function start(e: PointerEvent, node: FlowNode) {
+-  if (drag || e.button !== 0) return
++  if (drag || pending.value || e.button !== 0) return
+   selectedId.value = node.id
+   drag = {
+     id: e.pointerId,
+@@ -88,7 +98,7 @@
+     class="board"
+     @pointerdown.self.left="selectedId = null"
+     @pointermove="move"
+-    @pointerup="end"
++    @pointerup="pending ? clearConnection($event) : end($event)"
+   >
+     <svg class="edges" aria-hidden="true">
+       <path
+@@ -110,7 +120,10 @@
+         v-for="handle in handles"
+         :key="handle.id"
+         class="handle"
+-        :class="[handle.type, handle.position]"
++        :class="[handle.type, handle.position, {
++          connecting: handle.type === 'source' && pending?.source === node.id
++        }]"
++        @pointerdown.stop="beginConnection($event, node, handle)"
+       />
+     </div>
+   </div>
+@@ -170,4 +183,6 @@
+ .handle.right  { left: 100%; top: 50%; }
+ .handle.top    { left: 50%; top: 0; }
+ .handle.bottom { left: 50%; top: 100%; }
++.handle.source { cursor: crosshair; }
++.handle.connecting { box-shadow: 0 0 0 4px #635bff44; }
+ </style>
+## 4.3
+--- App.vue
++++ App.vue
+@@ -55,6 +55,13 @@
+
+   const start = { x: node.x + 83, y: node.y + 21 }
+   pending.value = { pointerId: e.pointerId, source: node.id, start, end: start }
++}
++
++function moveConnection(e: PointerEvent) {
++  const current = pending.value
++  if (!current || current.pointerId !== e.pointerId) return
++  const rect = (e.currentTarget as HTMLElement).getBoundingClientRect()
++  current.end = { x: e.clientX - rect.left, y: e.clientY - rect.top }
+ }
+
+ function clearConnection(e: PointerEvent) {
+@@ -97,7 +104,7 @@
+   <div
+     class="board"
+     @pointerdown.self.left="selectedId = null"
+-    @pointermove="move"
++    @pointermove="pending ? moveConnection($event) : move($event)"
+     @pointerup="pending ? clearConnection($event) : end($event)"
+   >
+     <svg class="edges" aria-hidden="true">
+@@ -105,6 +112,11 @@
+         v-for="edge in edgePoints"
+         :key="edge.id"
+         :d="getPath(edge.start, edge.end)"
++      />
++      <path
++        v-if="pending"
++        :d="getPath(pending.start, pending.end)"
++        stroke-dasharray="6 4"
+       />
+     </svg>
+     <div

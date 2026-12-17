@@ -23,9 +23,6 @@ importers:
       element-plus:
         specifier: ^2.14.9
         version: 2.14.9(vue@3.5.47(typescript@5.9.3))
-      fflate:
-        specifier: ^0.8.4
-        version: 0.8.4
       tailwindcss:
         specifier: ^4.3.5
         version: 4.3.5
@@ -970,9 +967,6 @@ packages:
     peerDependenciesMeta:
       picomatch:
         optional: true
-
-  fflate@0.8.4:
-    resolution: {integrity: sha512-31zLjOeUJqsPvFbeH42HtJbWsD1yuoqmx8qkBr34rC7FbWbN8R8wdFydoXLcT2zM+LjOdXZxUQ6e7lcub5vuoQ==}
 
   focus-trap@7.8.0:
     resolution: {integrity: sha512-/yNdlIkpWbM0ptxno3ONTuf+2g318kh2ez3KSeZN5dZ8YC6AAmgeWz+GasYYiBJPFaYcSAPeu4GfhUaChzIJXA==}
@@ -2190,8 +2184,6 @@ snapshots:
   fdir@6.5.0(picomatch@4.0.7):
     optionalDependencies:
       picomatch: 4.0.7
-
-  fflate@0.8.4: {}
 
   focus-trap@7.8.0:
     dependencies:

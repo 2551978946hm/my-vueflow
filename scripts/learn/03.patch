@@ -35,14 +35,14 @@
 +  { id: 'c', label: '抄送', x: 184, y: 232 },
  ])
 +
-+const edges: FlowEdge[] = [
++const edges = ref<FlowEdge[]>([
 +  { id: 'a-b', source: 'a', target: 'b' },
 +  { id: 'a-c', source: 'a', target: 'c' },
-+]
++])
 +
 +const edgePoints = computed(() => {
 +  const byId = new Map(nodes.value.map(node => [node.id, node]))
-+  return edges.flatMap(edge => {
++  return edges.value.flatMap(edge => {
 +    const source = byId.get(edge.source)
 +    const target = byId.get(edge.target)
 +    if (!source || !target) return []
@@ -59,10 +59,10 @@
 
  const selectedId = ref<string | null>(null)
 
-@@ -63,6 +85,13 @@
-
- <template>
-   <div class="board" @pointerdown.self.left="selectedId = null">
+@@ -65,6 +87,13 @@
+     @pointermove="move"
+     @pointerup="end"
+   >
 +    <svg class="edges" aria-hidden="true">
 +      <path
 +        v-for="edge in edgePoints"
@@ -90,18 +90,3 @@
  }
  .card {
    position: absolute;
-## 3.3
---- App.vue
-+++ App.vue
-@@ -32,7 +32,10 @@
- })
-
- function getPath(start: Point, end: Point) {
--  return `M ${start.x} ${start.y} L ${end.x} ${end.y}`
-+  const offset = Math.max(40, Math.abs(end.x - start.x) / 2)
-+  const c1 = { x: start.x + offset, y: start.y }
-+  const c2 = { x: end.x - offset, y: end.y }
-+  return `M ${start.x} ${start.y} C ${c1.x} ${c1.y} ${c2.x} ${c2.y} ${end.x} ${end.y}`
- }
-
- const selectedId = ref<string | null>(null)
