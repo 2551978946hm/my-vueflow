@@ -80,6 +80,11 @@ test('oversize bounds stay centered at minZoom and fit options obey global limit
   assert.equal(toolbar().zoom, 0.75)
 })
 
+function mockWheelEvent(t: TestContext) {
+  browserMocks.WheelEvent = { DOM_DELTA_LINE: 1, DOM_DELTA_PAGE: 2 }
+  t.after(() => { delete browserMocks.WheelEvent })
+}
+
 test('manual padding, vertical fit, hidden canvas and wheel zoom', async t => {
   const { resize, props, flow, toolbar, root } = mount(t, {
     nodes: [{ id: 'a', x: 0, y: 0 }, { id: 'b', x: 0, y: 948 }],
@@ -97,14 +102,41 @@ test('manual padding, vertical fit, hidden canvas and wheel zoom', async t => {
   flow.fitView({ padding: 0 })
   await nextTick()
   assert.equal(toolbar().zoom, 0.6)
-  browserMocks.WheelEvent = { DOM_DELTA_LINE: 1, DOM_DELTA_PAGE: 2 }
-  t.after(() => { delete browserMocks.WheelEvent })
+  mockWheelEvent(t)
   const canvas = tree(root).find(el => el.tag === 'section')!
   for (const [deltaY, limit] of [[100, props.minZoom], [-100, props.maxZoom]]) {
-    for (let i = 0; i < 10; i++) canvas.props.onWheel({ deltaY, deltaMode: 0, preventDefault() {} })
+    for (let i = 0; i < 15; i++) canvas.props.onWheel({ deltaY, deltaMode: 0, preventDefault() {} })
     await nextTick()
     assert.equal(toolbar().zoom, limit)
   }
+})
+
+test('wheel units produce equivalent zoom and preserve the pointer anchor', t => {
+  const { root, flow } = mount(t, {})
+  const canvas = tree(root).find(el => el.tag === 'section')!
+  mockWheelEvent(t)
+  for (const [deltaMode, deltaY] of [[0, -500], [1, -20], [2, -1]]) {
+    flow.resetView()
+    canvas.props.onWheel({ deltaMode, deltaY, clientX: 80, clientY: 40, preventDefault() {} })
+    assert.deepEqual(flow.getViewport(), { x: -80, y: -40, zoom: 2 })
+  }
+})
+
+test('only macOS Ctrl-wheel applies the pinch multiplier', t => {
+  const { root, flow } = mount(t, { zoomAtPointer: false })
+  const canvas = tree(root).find(el => el.tag === 'section')!
+  mockWheelEvent(t)
+  let userAgent = 'Windows NT'
+  t.mock.getter(navigator, 'userAgent', () => userAgent)
+  function zoomAfterWheel(ctrlKey: boolean) {
+    flow.resetView()
+    canvas.props.onWheel({ deltaMode: 0, deltaY: 25, ctrlKey, preventDefault() {} })
+    return flow.getViewport().zoom
+  }
+  assert.equal(zoomAfterWheel(true), 2 ** -0.05)
+  userAgent = 'Macintosh'
+  assert.equal(zoomAfterWheel(false), 2 ** -0.05)
+  assert.equal(zoomAfterWheel(true), 2 ** -0.5)
 })
 
 function dragFixture(t: TestContext, options: Options = {}) {
