@@ -91,6 +91,7 @@ sidebar['/learn/'] = [{
     { text: '06 交互中断与状态清理', link: '/learn/06' },
     { text: '07 节点与连线的选中和删除', link: '/learn/07' },
     { text: '08 多选与批量操作', link: '/learn/08' },
+    { text: '09 框选节点', link: '/learn/09' },
   ],
 }]
 
