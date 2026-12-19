@@ -140,25 +140,18 @@
 ## 9.4
 --- App.vue
 +++ App.vue
-@@ -197,11 +197,20 @@
+@@ -80,6 +80,12 @@
 
- function end(e: PointerEvent) {
-   if (drag?.id !== e.pointerId) return
-+  if (drag.type === 'marquee') {
-+    marquee.value = getRect(drag.origin, boardPoint(e))
-+    selection.value = hits.value.map(node => ({ type: 'node', id: node.id }))
+ const hits = computed(() => {
+-  const rect = marquee.value
+-  if (!rect) return []
++  const box = marquee.value
++  if (!box) return []
++  const { zoom } = viewport.value
++  const rect = {
++    ...toFlow(box),
++    width: box.width / zoom,
++    height: box.height / zoom,
 +  }
-+  clearDrag(e)
-+}
-+
-+function clearDrag(e: PointerEvent) {
-+  if (drag?.id !== e.pointerId) return
-   marquee.value = null
-   drag = null
- }
-
- function cancelInteraction(e: PointerEvent) {
--  end(e)
-+  clearDrag(e)
-   clearConnection(e)
- }
+   return nodes.value.filter(node => intersects(rect, node))
+ })
