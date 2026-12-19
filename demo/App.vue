@@ -38,7 +38,6 @@ function reportCanvas({ x, y }: Point) {
   lastEvent.value = `点击画布 · (${Math.round(x)}, ${Math.round(y)})`
 }
 const panels = ref({ top: true, left: false, right: false, bottom: false })
-const freeDrag = ref(true)
 const readOnly = ref(false)
 const confirmDeletion = ref(false)
 const nodesDraggable = ref(true)
@@ -106,7 +105,6 @@ async function editLabel(item: FlowNode | FlowEdge) {
         :nodes-draggable="nodesDraggable"
         :nodes-connectable="nodesConnectable"
         :elements-selectable="elementsSelectable"
-        :node-bounds="freeDrag ? 'unbounded' : 'viewport'"
         :min-zoom="0.1"
         :max-zoom="2"
         fit-view
@@ -174,7 +172,6 @@ async function editLabel(item: FlowNode | FlowEdge) {
               <ElButton type="danger" plain :disabled="!canDelete" @click="deleteSelection">
                 删除选中项
               </ElButton>
-              <ElSwitch :model-value="freeDrag" @update:model-value="freeDrag = Boolean($event)" :disabled="busy || readOnly || !nodesDraggable" active-text="允许拖出视口" aria-label="允许拖出视口" />
             </div>
           </div>
         </template>

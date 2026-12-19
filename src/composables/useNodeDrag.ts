@@ -1,4 +1,4 @@
-import { computed, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import type { FlowNode, NodeDrag, NodePress, Point } from '../types.js'
 import { constrainDrag } from '../core/geometry.js'
 import type { FlowState } from './useFlowState.js'
@@ -7,13 +7,16 @@ import type { Selection } from './useSelection.js'
 export function useNodeDrag(state: FlowState, selection: Selection) {
   const {
     props, nodes, canvas, emit, activePointer, canStart, canDrag, suppressClick,
-    zoom, visibleArea, pending, check, cancelPending,
+    zoom, pan, translateTo, pending, check, cancelPending,
   } = state
   const { selectedNodes, requestSelection, toggleNode } = selection
 
   const press = ref<NodePress | null>(null)
   const dragGroup = new Map<string, Point>()
   let lastDrag: NodeDrag | null = null
+  let initialPan: Point
+  let frame: number | undefined
+  let lastTime: number | undefined
   let queuedMove: PointerEvent | null = null
 
   watch([canDrag, () => props.elementsSelectable], ([draggable, selectable], [, wasSelectable]) => {
@@ -36,6 +39,7 @@ export function useNodeDrag(state: FlowState, selection: Selection) {
     emit('node-press', press.value)
     const start = press.value
     if (canDrag.value) {
+      initialPan = { ...pan.value }
       activePointer.value = event.pointerId
       const target = event.currentTarget as Element
       target.setPointerCapture(event.pointerId)
@@ -61,10 +65,9 @@ export function useNodeDrag(state: FlowState, selection: Selection) {
 
   const dragBounds = computed(() => {
     const bounds = props.nodeBounds
-    if (bounds === 'unbounded') return null
     if (typeof bounds === 'object' && bounds && [bounds.x, bounds.y, bounds.width, bounds.height].every(Number.isFinite)
       && bounds.width > 0 && bounds.height > 0) return bounds
-    return visibleArea.value
+    return null
   })
 
   function* dragRects() {
@@ -80,8 +83,9 @@ export function useNodeDrag(state: FlowState, selection: Selection) {
       return
     }
     const { pointerStart } = press.value
-    const x = (event.clientX - pointerStart.x) / zoom.value
-    const y = (event.clientY - pointerStart.y) / zoom.value
+    // * 抵消拖动期间视口的累计平移，让抓取点跟随指针。
+    const x = (event.clientX - pointerStart.x + initialPan.x - pan.value.x) / zoom.value
+    const y = (event.clientY - pointerStart.y + initialPan.y - pan.value.y) / zoom.value
     if (x || y) suppressClick.value = true
     const { dx, dy } = constrainDrag(x, y, dragRects(), dragBounds.value)
     if (lastDrag) return applyDrag(node, dx, dy)
@@ -96,7 +100,44 @@ export function useNodeDrag(state: FlowState, selection: Selection) {
     })
   }
 
+  function stopAutoPan() {
+    if (frame !== undefined) cancelAnimationFrame(frame)
+    frame = lastTime = undefined
+  }
+
+  onBeforeUnmount(stopAutoPan)
+
+  function edgeSpeed(position: number, size: number) {
+    const margin = Math.min(40, size / 2)
+    if (position < margin) return Math.min(1, (margin - position) / margin)
+    if (position > size - margin) return -Math.min(1, (position - size + margin) / margin)
+    return 0
+  }
+
+  function scheduleAutoPan(node: FlowNode, dx: number, dy: number) {
+    if (!props.autoPanOnNodeDrag || !canvas.value || !queuedMove) return stopAutoPan()
+    const { left, top, width, height } = canvas.value.getBoundingClientRect()
+    if (!(width > 0 && height > 0)) return stopAutoPan()
+    const vx = edgeSpeed(queuedMove.clientX - left, width)
+    const vy = edgeSpeed(queuedMove.clientY - top, height)
+    if (!vx && !vy) return stopAutoPan()
+    if (frame !== undefined) cancelAnimationFrame(frame)
+    frame = requestAnimationFrame(time => {
+      frame = undefined
+      if (!lastDrag || !canDrag.value || !props.autoPanOnNodeDrag) return stopAutoPan()
+      // * 以 60Hz 下每帧最多 15px 为基准，避免后台恢复时视图跳动。
+      const step = (lastTime === undefined ? 15 : Math.min(32, time - lastTime) * 0.9) / zoom.value
+      lastTime = time
+      const next = constrainDrag(dx - vx * step, dy - vy * step, dragRects(), dragBounds.value)
+      if (next.dx === dx && next.dy === dy) return stopAutoPan()
+      // * 只平移节点在矩形内实际可移动的距离，保持 D3 变换与节点同步。
+      translateTo(0, 0, [pan.value.x + (dx - next.dx) * zoom.value, pan.value.y + (dy - next.dy) * zoom.value])
+      applyDrag(node, next.dx, next.dy)
+    })
+  }
+
   function applyDrag(node: FlowNode, dx: number, dy: number) {
+    scheduleAutoPan(node, dx, dy)
     const moved: FlowNode[] = []
     nodes.value = nodes.value.map(node => {
       const origin = dragGroup.get(node.id)
@@ -117,6 +158,7 @@ export function useNodeDrag(state: FlowState, selection: Selection) {
   }
 
   function cancelDrag() {
+    stopAutoPan()
     activePointer.value = null
     queuedMove = null
     lastDrag = null

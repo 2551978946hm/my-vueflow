@@ -18,7 +18,7 @@ const nodes = defineModel<FlowNode[]>('nodes', { required: true })
 const edges = defineModel<FlowEdge[]>('edges', { required: true })
 const props = withDefaults(defineProps<FlowOptions>(), {
   nodeTypes: () => ({}),
-  nodeBounds: 'viewport',
+  autoPanOnNodeDrag: true,
   nodesDraggable: true,
   nodesConnectable: true,
   elementsSelectable: true,

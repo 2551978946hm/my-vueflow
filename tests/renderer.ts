@@ -1,7 +1,7 @@
 import { createRenderer, markRaw } from 'vue'
 
 export type ResizeCallback = (entries: { contentRect: { width: number; height: number } }[]) => void
-export const browserMocks: Partial<Record<'document' | 'ResizeObserver', unknown>> = globalThis
+export const browserMocks: Partial<Record<'document' | 'ResizeObserver' | 'requestAnimationFrame' | 'cancelAnimationFrame', unknown>> = globalThis
 
 interface TestElement extends EventTarget {
   tag: string
