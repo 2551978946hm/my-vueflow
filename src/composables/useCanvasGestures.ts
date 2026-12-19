@@ -17,12 +17,12 @@ export function useCanvasGestures(state: FlowState, selection: Selection) {
   function wheelZoom(event: WheelEvent) {
     const mode = event.deltaMode
     if (!event.deltaY || busy.value) return
-    let distance = event.deltaY
-    if (mode === WheelEvent.DOM_DELTA_LINE) distance *= 16
-    if (mode === WheelEvent.DOM_DELTA_PAGE) distance *= canvas.value!.clientHeight
-    const zoomDelta = Math.max(-0.336, Math.min(0.336, distance * 0.00552))
-    const factor = Math.exp(-zoomDelta)
-    const nextZoom = clampZoom(zoom.value * factor)
+    const sensitivity = mode === WheelEvent.DOM_DELTA_LINE ? 0.05
+      : mode === WheelEvent.DOM_DELTA_PAGE ? 1 : 0.002
+    // * macOS 触控板捏合会产生带 Ctrl 标记的小幅滚轮事件，沿用 xyflow 的倍率。
+    const factor = event.ctrlKey && typeof navigator !== 'undefined' && navigator.userAgent.includes('Mac') ? 10 : 1
+    const delta = -event.deltaY * sensitivity * factor
+    const nextZoom = clampZoom(zoom.value * 2 ** delta)
     if (props.zoomAtPointer) {
       const { x: worldX, y: worldY } = canvasPoint(event)
 
