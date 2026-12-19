@@ -1,0 +1,164 @@
+## 9.1
+--- App.vue
++++ App.vue
+@@ -53,11 +53,24 @@
+   clientX: number
+   clientY: number
+ } & (
++  | { type: 'marquee', origin: Point }
+   | { type: 'pan', x: number, y: number }
+   | { type: 'nodes', origins: { node: FlowNode, x: number, y: number }[] }
+ )
+
+ let drag: DragStart | null = null
++
++type Rect = Point & { width: number, height: number }
++const marquee = ref<Rect | null>(null)
++
++function getRect(start: Point, end: Point): Rect {
++  return {
++    x: start.x,
++    y: start.y,
++    width: Math.max(0, end.x - start.x),
++    height: Math.max(0, end.y - start.y),
++  }
++}
+
+ function boardPoint(e: MouseEvent): Point {
+   const rect = (e.currentTarget as HTMLElement).getBoundingClientRect()
+@@ -129,6 +142,10 @@
+   if (drag || pending.value || e.button !== 0) return
+   if (node && (e.ctrlKey || e.metaKey)) return toggleSelection('node', node.id)
+   const pointer = { id: e.pointerId, clientX: e.clientX, clientY: e.clientY }
++  if (!node && e.shiftKey) {
++    drag = { ...pointer, type: 'marquee', origin: boardPoint(e) }
++    return
++  }
+   if (!node) {
+     selection.value = []
+     const { x, y } = viewport.value
+@@ -147,6 +164,10 @@
+
+ function move(e: PointerEvent) {
+   if (!drag || drag.id !== e.pointerId) return
++  if (drag.type === 'marquee') {
++    marquee.value = getRect(drag.origin, boardPoint(e))
++    return
++  }
+   const dx = e.clientX - drag.clientX
+   const dy = e.clientY - drag.clientY
+   if (drag.type === 'pan') {
+@@ -163,7 +184,9 @@
+ }
+
+ function end(e: PointerEvent) {
+-  if (drag?.id === e.pointerId) drag = null
++  if (drag?.id !== e.pointerId) return
++  marquee.value = null
++  drag = null
+ }
+
+ function cancelInteraction(e: PointerEvent) {
+@@ -249,6 +272,14 @@
+         />
+       </div>
+     </div>
++    <div
++      v-if="marquee"
++      class="marquee"
++      :style="{
++        left: marquee.x + 'px', top: marquee.y + 'px',
++        width: marquee.width + 'px', height: marquee.height + 'px',
++      }"
++    />
+   </div>
+ </template>
+
+@@ -258,6 +289,13 @@
+   height: 320px;
+   overflow: hidden;
+   background: white radial-gradient(#ccd3e8 1px, transparent 1px) 0 0 / 16px 16px;
++}
++.marquee {
++  position: absolute;
++  pointer-events: none;
++  box-sizing: border-box;
++  border: 1px solid #635bff;
++  background: #635bff1a;
+ }
+ .viewport {
+   transform-origin: 0 0;
+## 9.2
+--- App.vue
++++ App.vue
+@@ -65,10 +65,10 @@
+
+ function getRect(start: Point, end: Point): Rect {
+   return {
+-    x: start.x,
+-    y: start.y,
+-    width: Math.max(0, end.x - start.x),
+-    height: Math.max(0, end.y - start.y),
++    x: Math.min(start.x, end.x),
++    y: Math.min(start.y, end.y),
++    width: Math.abs(end.x - start.x),
++    height: Math.abs(end.y - start.y),
+   }
+ }
+
+## 9.3
+--- App.vue
++++ App.vue
+@@ -71,6 +71,18 @@
+     height: Math.abs(end.y - start.y),
+   }
+ }
++
++function intersects(rect: Rect, node: FlowNode) {
++  return rect.width > 0 && rect.height > 0 &&
++    rect.x < node.x + 84 && rect.x + rect.width > node.x &&
++    rect.y < node.y + 42 && rect.y + rect.height > node.y
++}
++
++const hits = computed(() => {
++  const rect = marquee.value
++  if (!rect) return []
++  return nodes.value.filter(node => intersects(rect, node))
++})
+
+ function boardPoint(e: MouseEvent): Point {
+   const rect = (e.currentTarget as HTMLElement).getBoundingClientRect()
+@@ -255,7 +267,7 @@
+         v-for="node in nodes"
+         :key="node.id"
+         class="card"
+-        :class="{ selected: isSelected('node', node.id) }"
++        :class="{ selected: marquee ? hits.includes(node) : isSelected('node', node.id) }"
+         :style="{ left: node.x + 'px', top: node.y + 'px' }"
+         @pointerdown="start($event, node)"
+       >
+## 9.4
+--- App.vue
++++ App.vue
+@@ -197,11 +197,20 @@
+
+ function end(e: PointerEvent) {
+   if (drag?.id !== e.pointerId) return
++  if (drag.type === 'marquee') {
++    marquee.value = getRect(drag.origin, boardPoint(e))
++    selection.value = hits.value.map(node => ({ type: 'node', id: node.id }))
++  }
++  clearDrag(e)
++}
++
++function clearDrag(e: PointerEvent) {
++  if (drag?.id !== e.pointerId) return
+   marquee.value = null
+   drag = null
+ }
+
+ function cancelInteraction(e: PointerEvent) {
+-  end(e)
++  clearDrag(e)
+   clearConnection(e)
+ }
