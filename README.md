@@ -2,7 +2,7 @@
 
 用 Vue 3 和 TypeScript 编写的流程图组件。父组件通过 `v-model:nodes` 和 `v-model:edges` 保存流程数据，画布负责拖动、连线、选择和缩放。你可以用 Vue 组件定义节点外观，用前置钩子控制哪些操作可以执行。
 
-[官网与指南](https://2551978946hm.github.io/my-vueflow/) · [在线体验](https://2551978946hm.github.io/my-vueflow/demo/) · [组件与 API](docs/api.md) · [完整示例](demo/App.vue) · [类型定义](src/types.ts)
+[官网与指南](https://2551978946hm.github.io/my-vueflow/) · [在线体验](https://2551978946hm.github.io/my-vueflow/playground/) · [完整 Demo](https://2551978946hm.github.io/my-vueflow/demo/) · [组件与 API](docs/api.md) · [完整示例](demo/App.vue) · [类型定义](src/types.ts)
 
 ## 运行示例
 
@@ -77,3 +77,11 @@ const edges = ref<FlowEdge[]>([
 | `pnpm test` | 构建组件库并运行自动化测试 |
 
 项目尚未发布到 npm。其他项目接入本地构建包时，需要 Vue 3.5 或更高的 3.x 版本，并在应用入口引入一次 `my-vueflow/style.css`。Element Plus 仅用于示例，使用构建产物无需配置 Tailwind CSS。
+
+## 本地 Playground
+
+运行 `pnpm run docs:dev`，在文档首页点击「在线体验」。组件库、Vue 运行时和示例随站点一起构建。修改组件库或示例后，重新运行该命令更新预览。
+
+组件示例复用 `docs/examples/demos/`，名称来自 `docs/examples/catalog.ts`。手写教程通过 `pnpm run docs:steps` 生成各步的 `App.vue` 和 `types.ts`。完整审批流程复用 `demo/`，也可以单独运行 `pnpm run dev` 查看。
+
+编辑会按示例保存在当前浏览器。分享链接包含压缩后的源码，请勿放入密钥等敏感信息。打开分享链接时请先检查代码，确认可信后再运行。分享副本不会覆盖本地草稿。

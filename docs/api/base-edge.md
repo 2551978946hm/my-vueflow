@@ -27,3 +27,5 @@
 点击和双击由外层 SVG 分组处理。自定义元素上的事件会冒泡到画布；装饰元素可用 `pointer-events="none"` 让指针穿透。自定义组件负责标签和箭头，画布不会再叠加默认标签。
 
 [运行自定义连线示例](../examples/custom-edge.md) · [查看事件](./events.md)
+
+<PlaygroundLink example="custom-edge" />

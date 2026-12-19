@@ -1,5 +1,7 @@
 # TypeScript 类型
 
+<PlaygroundLink example="basic" />
+
 ## 类型索引
 
 | 用途 | 导出类型 |

@@ -61,3 +61,5 @@ async function createFlow() {
 视图控制方法同步执行，只读时也可使用。缩放受全局上下限约束，视图变化会触发 `viewport-change`。
 
 [尝试增删改查](../examples/methods.md)
+
+<PlaygroundLink example="methods" />

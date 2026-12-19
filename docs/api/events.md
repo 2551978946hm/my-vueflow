@@ -80,3 +80,5 @@ Demo 的「删除前确认」开关默认关闭，开启后可体验异步弹窗
 - 删除后的清理、关闭选择功能和外部移除数据不会触发 `beforeSelect`。
 
 [试用删除确认](../examples/hooks.md)
+
+<PlaygroundLink example="hooks" />
