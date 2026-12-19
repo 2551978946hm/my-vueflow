@@ -32,7 +32,7 @@ const paths: Record<string, string> = {
   height: 52px;
   border: 1px solid var(--mvf-border-color);
   background: var(--mvf-surface);
-  border-radius: 12px;
+  border-radius: var(--mvf-node-radius);
   box-shadow: 0 5px 14px #38479e14;
   font-size: 15px;
   font-weight: 600;

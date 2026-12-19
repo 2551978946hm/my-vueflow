@@ -1,6 +1,6 @@
 .mvf__handle {
   cursor: var(--mvf-handle-cursor);
-  @apply flow-centered grid size-[20px] place-items-center;
+  @apply flow-centered z-1 grid size-[20px] place-items-center;
 }
 
 /* * 端口外半径与 edgeGeometry 中的箭头偏移保持一致。 */
