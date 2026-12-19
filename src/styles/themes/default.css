@@ -4,13 +4,18 @@
   border: 1px solid var(--mvf-border-color);
 }
 .mvf__node {
-  @apply rounded-node;
+  @apply rounded-node isolate;
   transition-property: box-shadow, background-color;
 }
 .mvf__node:hover { box-shadow: 0 3px 10px #0002; }
-.mvf__node--selected {
-  @apply outline-offset-2;
-  outline: 2px solid var(--mvf-color-primary);
+/* * 选中线以节点边缘为中心，避免改变节点尺寸和端口坐标。 */
+.mvf__node--selected::after {
+  content: '';
+  position: absolute;
+  inset: -1px;
+  border: 2px solid var(--mvf-color-primary);
+  border-radius: calc(var(--mvf-node-radius) + 1px);
+  pointer-events: none;
 }
 
 .mvf-card {
