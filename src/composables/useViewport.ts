@@ -1,3 +1,5 @@
+import { select } from 'd3-selection'
+import { zoom as createZoom, zoomIdentity, type D3ZoomEvent, type ZoomTransform } from 'd3-zoom'
 import type { Ref } from 'vue'
 import type { FitViewOptions, FlowNode, FlowOptions, Viewport } from '../types.js'
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
@@ -21,14 +23,40 @@ export function useViewport(props: FlowOptions, nodes: Ref<FlowNode[]>, canvas: 
 
   const zoom = ref(clampZoom(1))
 
+  const behavior = createZoom<HTMLElement, unknown>()
+    .extent((): [[number, number], [number, number]] => [[0, 0], [size.value.width, size.value.height]])
+    .touchable(false)
+    .filter((event: WheelEvent) => {
+      // * 到达缩放边界时也阻止页面滚动。
+      event.preventDefault()
+      return !busy.value && event.deltaY !== 0
+    })
+    .on('zoom', ({ transform }: D3ZoomEvent<HTMLElement, unknown>) => {
+      pan.value = { x: transform.x, y: transform.y }
+      zoom.value = transform.k
+    })
+
+  // * 沿用 xyflow 的倍率，仅在 macOS 将 Ctrl + 滚轮视为触控板捏合。
+  behavior.wheelDelta((event: WheelEvent) => {
+    const unit = event.deltaMode === 1 ? 0.05 : event.deltaMode === 2 ? 1 : 0.002
+    return -event.deltaY * unit * (event.ctrlKey && navigator.userAgent.includes('Mac') ? 10 : 1)
+  })
+
+  function applyTransform(transform: ZoomTransform) {
+    if (canvas.value) select(canvas.value).call(behavior.transform, transform)
+  }
+
+  function translateTo(x: number, y: number, point: [number, number]) {
+    if (canvas.value) select(canvas.value).call(behavior.translateTo, x, y, point)
+  }
+
   function getViewport() {
     return { ...pan.value, zoom: zoom.value }
   }
 
   function setViewport({ x = pan.value.x, y = pan.value.y, zoom: scale = zoom.value }: Partial<Viewport> = {}) {
     if (busy.value || ![x, y, scale].every(Number.isFinite) || scale <= 0) return false
-    pan.value = { x, y }
-    zoom.value = clampZoom(scale)
+    applyTransform(zoomIdentity.translate(x, y).scale(clampZoom(scale)))
     return true
   }
 
@@ -48,11 +76,8 @@ export function useViewport(props: FlowOptions, nodes: Ref<FlowNode[]>, canvas: 
   }
 
   function center(x: number, y: number, scale: number) {
-    zoom.value = clampZoom(scale)
-    pan.value = {
-      x: size.value.width / 2 - x * zoom.value,
-      y: size.value.height / 2 - y * zoom.value,
-    }
+    applyTransform(zoomIdentity.translate(size.value.width / 2, size.value.height / 2)
+      .scale(clampZoom(scale)).translate(-x, -y))
   }
 
   const visibleArea = computed(() => ({
@@ -62,11 +87,12 @@ export function useViewport(props: FlowOptions, nodes: Ref<FlowNode[]>, canvas: 
     height: size.value.height / zoom.value,
   }))
 
-  watch(limits, () => {
+  watch(limits, ({ min, max }) => {
+    behavior.scaleExtent([min, max])
     if (clampZoom(zoom.value) === zoom.value) return
     const { x, y, width, height } = visibleArea.value
     center(x + width / 2, y + height / 2, zoom.value)
-  })
+  }, { immediate: true })
 
   function fitView(options: FitViewOptions = {}) {
     if (busy.value || !nodes.value.length) return false
@@ -106,6 +132,9 @@ export function useViewport(props: FlowOptions, nodes: Ref<FlowNode[]>, canvas: 
   let observer: ResizeObserver | undefined
   onMounted(() => {
     if (!canvas.value) return
+    // * 平移沿用 Pointer Capture，双击交给画布事件，避免 D3 重复处理。
+    select(canvas.value).call(behavior).on('mousedown.zoom dblclick.zoom', null)
+    applyTransform(zoomIdentity.scale(zoom.value))
     const { clientWidth, clientHeight } = canvas.value
     size.value = { width: clientWidth || 0, height: clientHeight || 0 }
     observer = new ResizeObserver(([entry]) => {
@@ -114,7 +143,10 @@ export function useViewport(props: FlowOptions, nodes: Ref<FlowNode[]>, canvas: 
     })
     observer.observe(canvas.value)
   })
-  onBeforeUnmount(() => observer?.disconnect())
+  onBeforeUnmount(() => {
+    observer?.disconnect()
+    if (canvas.value) select(canvas.value).on('.zoom', null)
+  })
 
   const viewApi = {
     getViewport, setViewport, setCenter, zoomTo, fitView, resetView,
@@ -122,5 +154,5 @@ export function useViewport(props: FlowOptions, nodes: Ref<FlowNode[]>, canvas: 
     zoomOut: () => zoomTo(zoom.value / 1.2),
     panBy: (dx: number, dy: number) => setViewport({ x: pan.value.x + dx, y: pan.value.y + dy }),
   }
-  return { pan, zoom, visibleArea, clampZoom, limits, viewApi }
+  return { pan, zoom, visibleArea, translateTo, limits, viewApi }
 }

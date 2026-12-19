@@ -35,7 +35,7 @@ export function useFlowState(props: Options, nodes: Ref<FlowNode[]>, edges: Ref<
   }
 
   const dimensions = useNodeDimensions(props)
-  const { pan, zoom, visibleArea, clampZoom, limits, viewApi } = useViewport(props, nodes, canvas, busy, dimensions)
+  const { pan, zoom, visibleArea, translateTo, limits, viewApi } = useViewport(props, nodes, canvas, busy, dimensions)
 
   function canvasPoint(event: MouseEvent) {
     const bounds = edgeLayer.value!.getBoundingClientRect()
@@ -53,7 +53,7 @@ export function useFlowState(props: Options, nodes: Ref<FlowNode[]>, edges: Ref<
     props, nodes, edges, byId, emit, ...dimensions, canvas, edgeLayer, canvasPoint,
     suppressClick, activePointer, panStart, marquee, draft, placing, canDrag, canConnect,
     check, pending, cancelPending, busy, canStart, canWrite,
-    pan, zoom, visibleArea, clampZoom, limits, viewApi,
+    pan, zoom, visibleArea, translateTo, limits, viewApi,
   }
 }
 

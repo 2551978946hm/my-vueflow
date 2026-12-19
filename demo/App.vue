@@ -37,7 +37,6 @@ function reportDrag({ node, nodes }: NodeDrag) {
 function reportCanvas({ x, y }: Point) {
   lastEvent.value = `点击画布 · (${Math.round(x)}, ${Math.round(y)})`
 }
-const zoomAtPointer = ref(true)
 const panels = ref({ top: true, left: false, right: false, bottom: false })
 const freeDrag = ref(true)
 const readOnly = ref(false)
@@ -113,7 +112,6 @@ async function editLabel(item: FlowNode | FlowEdge) {
         fit-view
         :fit-view-options="{ padding: 40, maxZoom: 1 }"
         :placing-node="!!placingType"
-        :zoom-at-pointer="zoomAtPointer"
         @place="addNode"
         @node-press="press = $event"
         @node-click="lastEvent = '点击节点 · ' + $event.id"
@@ -177,7 +175,6 @@ async function editLabel(item: FlowNode | FlowEdge) {
                 删除选中项
               </ElButton>
               <ElSwitch :model-value="freeDrag" @update:model-value="freeDrag = Boolean($event)" :disabled="busy || readOnly || !nodesDraggable" active-text="允许拖出视口" aria-label="允许拖出视口" />
-              <ElSwitch :model-value="zoomAtPointer" @update:model-value="zoomAtPointer = Boolean($event)" active-text="以鼠标位置为中心缩放" aria-label="以鼠标位置为中心缩放" />
             </div>
           </div>
         </template>

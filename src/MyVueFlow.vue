@@ -24,7 +24,6 @@ const props = withDefaults(defineProps<FlowOptions>(), {
   elementsSelectable: true,
   minZoom: 0.5,
   maxZoom: 2,
-  zoomAtPointer: true,
 })
 const emit = defineEmits<Omit<MyVueFlowEvents, 'update:nodes' | 'update:edges'>>()
 defineSlots<MyVueFlowSlots>()
@@ -47,7 +46,7 @@ const selection = useSelection(state)
 const { selectedNodes, selectedEdges, selectEdge, canDelete, deleteSelection, removeItems } = selection
 const { press, recordPress, moveNode, endDrag } = useNodeDrag(state, selection)
 const {
-  wheelZoom, pressCanvas, canvasClick, movePan, moveMarquee, endCanvasGesture, box,
+  pressCanvas, canvasClick, movePan, moveMarquee, endCanvasGesture, box,
 } = useCanvasGestures(state, selection)
 
 const layout = useEdgeLayout(state, selectedEdges)
@@ -81,7 +80,6 @@ provide(flowKey, { nodes, nodeSize, selectedNodes, pan, zoom, visibleArea, busy,
       'mvf--selectable': elementsSelectable,
     }"
     aria-label="节点画布"
-    @wheel.prevent="wheelZoom"
     @pointerdown.self="pressCanvas"
     @click.self="canvasClick('canvas-click', $event)"
     @dblclick.self="canvasClick('canvas-dblclick', $event)"

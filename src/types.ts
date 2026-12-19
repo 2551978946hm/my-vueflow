@@ -123,7 +123,6 @@ export interface FlowOptions {
   maxZoom?: number
   fitView?: boolean
   fitViewOptions?: FitViewOptions
-  zoomAtPointer?: boolean
 }
 
 export interface MyVueFlowProps extends FlowOptions {

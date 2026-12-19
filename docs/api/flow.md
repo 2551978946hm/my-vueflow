@@ -10,7 +10,6 @@
 | `node-bounds` | 拖动范围，支持当前视口、无限制或指定矩形 |
 | `min-zoom`、`max-zoom` | 限制滚轮缩放、适应视图和重置视图的缩放范围 |
 | `fit-view`、`fit-view-options` | 开启初始适应并配置留白和适应时的缩放上限 |
-| `zoom-at-pointer` | 默认开启，以指针位置为缩放中心 |
 | `placing-node`、`@place` | 开启放置模式后，点击空白处触发事件并返回左上角坐标。父组件创建节点并关闭放置模式 |
 | `@edge-dblclick` | 双击连线或标签时返回对应的连线对象 |
 | `@node-dblclick` | 返回双击的节点，由应用决定如何编辑 |
@@ -26,7 +25,7 @@
 | [`edgeTypes`](./base-edge.md) | `Record<string, Component>` | 未设置，使用内置渲染 |
 | `nodeBounds` | `NodeBounds` | `viewport` |
 | `placingNode`、`fitView`、`readOnly` | boolean | false |
-| `nodesDraggable`、`nodesConnectable`、`elementsSelectable`、`zoomAtPointer` | boolean | true |
+| `nodesDraggable`、`nodesConnectable`、`elementsSelectable` | boolean | true |
 | `minZoom`、`maxZoom` | number | 0.5、2 |
 | `fitViewOptions` | `FitViewOptions` | 默认留白 40px，适应时最高 1 倍 |
 | 四个 [before 钩子](./events.md) | `BeforeHook<T>` | 未设置 |

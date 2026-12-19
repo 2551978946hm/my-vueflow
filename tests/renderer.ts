@@ -1,9 +1,9 @@
 import { createRenderer, markRaw } from 'vue'
 
 export type ResizeCallback = (entries: { contentRect: { width: number; height: number } }[]) => void
-export const browserMocks: Partial<Record<'document' | 'ResizeObserver' | 'WheelEvent', unknown>> = globalThis
+export const browserMocks: Partial<Record<'document' | 'ResizeObserver', unknown>> = globalThis
 
-interface TestElement {
+interface TestElement extends EventTarget {
   tag: string
   children: TestElement[]
   parent?: TestElement
@@ -21,12 +21,13 @@ interface TestElement {
 }
 
 export function element(tag: string): TestElement {
-  return markRaw({
+  return markRaw(Object.assign(new EventTarget(), {
+    clientLeft: 0, clientTop: 0,
     tag, props: {} as TestElement['props'], children: [],
     getBoundingClientRect: () => ({ left: 0, top: 0 }),
     focus() {},
     setPointerCapture() {},
-  })
+  }))
 }
 
 export const renderer = createRenderer<TestElement, TestElement>({
