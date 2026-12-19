@@ -1,0 +1,172 @@
+## 7.1
+--- App.vue
++++ App.vue
+@@ -15,7 +15,10 @@
+   { id: 'c', label: '抄送', x: 184, y: 232 },
+ ])
+
+-const edges = ref<FlowEdge[]>([])
++const edges = ref<FlowEdge[]>([
++  { id: 'review', source: 'a', target: 'b' },
++  { id: 'copy', source: 'a', target: 'c' },
++])
+ const pending = ref<PendingConnection | null>(null)
+
+ const edgePoints = computed(() => {
+@@ -39,6 +42,7 @@
+ }
+
+ const selectedId = ref<string | null>(null)
++const selectedEdgeId = ref<string | null>(null)
+
+ type DragStart = {
+   id: number
+@@ -103,6 +107,11 @@
+
+ function clearConnection(e: PointerEvent) {
+   if (pending.value?.pointerId === e.pointerId) pending.value = null
++}
++
++function selectEdge(e: PointerEvent, id: string) {
++  if (drag || pending.value || e.button !== 0) return
++  selectedEdgeId.value = id
+ }
+
+ function start(e: PointerEvent, node?: FlowNode) {
+@@ -165,6 +174,9 @@
+         <path
+           v-for="edge in edgePoints"
+           :key="edge.id"
++          class="edge"
++          :class="{ selected: selectedEdgeId === edge.id }"
++          @pointerdown="selectEdge($event, edge.id)"
+           :d="getPath(edge.start, edge.end)"
+         />
+         <path
+@@ -221,6 +233,11 @@
+   stroke: #635bff;
+   stroke-width: 2;
+ }
++.edge {
++  pointer-events: stroke;
++  cursor: pointer;
++}
++.edge.selected { stroke: #dc4a24; }
+ .card {
+   pointer-events: auto;
+   position: absolute;
+## 7.2
+--- App.vue
++++ App.vue
+@@ -171,14 +171,18 @@
+       :style="{ transform: `translate(${viewport.x}px, ${viewport.y}px) scale(${viewport.zoom})` }"
+     >
+       <svg class="edges" aria-hidden="true">
+-        <path
+-          v-for="edge in edgePoints"
+-          :key="edge.id"
+-          class="edge"
+-          :class="{ selected: selectedEdgeId === edge.id }"
+-          @pointerdown="selectEdge($event, edge.id)"
+-          :d="getPath(edge.start, edge.end)"
+-        />
++        <g v-for="edge in edgePoints" :key="edge.id">
++          <path
++            class="edge"
++            :class="{ selected: selectedEdgeId === edge.id }"
++            :d="getPath(edge.start, edge.end)"
++          />
++          <path
++            class="hit"
++            :d="getPath(edge.start, edge.end)"
++            @pointerdown="selectEdge($event, edge.id)"
++          />
++        </g>
+         <path
+           v-if="pending"
+           :d="getPath(pending.start, pending.end)"
+@@ -233,7 +237,9 @@
+   stroke: #635bff;
+   stroke-width: 2;
+ }
+-.edge {
++.hit {
++  stroke: transparent;
++  stroke-width: 16;
+   pointer-events: stroke;
+   cursor: pointer;
+ }
+## 7.3
+--- App.vue
++++ App.vue
+@@ -41,8 +41,8 @@
+   return `M ${start.x} ${start.y} C ${c1.x} ${c1.y} ${c2.x} ${c2.y} ${end.x} ${end.y}`
+ }
+
+-const selectedId = ref<string | null>(null)
+-const selectedEdgeId = ref<string | null>(null)
++type Selection = { type: 'node' | 'edge', id: string }
++const selection = ref<Selection | null>(null)
+
+ type DragStart = {
+   id: number
+@@ -111,12 +111,12 @@
+
+ function selectEdge(e: PointerEvent, id: string) {
+   if (drag || pending.value || e.button !== 0) return
+-  selectedEdgeId.value = id
++  selection.value = { type: 'edge', id }
+ }
+
+ function start(e: PointerEvent, node?: FlowNode) {
+   if (drag || pending.value || e.button !== 0) return
+-  selectedId.value = node?.id ?? null
++  selection.value = node ? { type: 'node', id: node.id } : null
+   const origin = node ?? viewport.value
+   drag = {
+     id: e.pointerId,
+@@ -174,7 +174,7 @@
+         <g v-for="edge in edgePoints" :key="edge.id">
+           <path
+             class="edge"
+-            :class="{ selected: selectedEdgeId === edge.id }"
++            :class="{ selected: selection?.type === 'edge' && selection.id === edge.id }"
+             :d="getPath(edge.start, edge.end)"
+           />
+           <path
+@@ -193,7 +193,7 @@
+         v-for="node in nodes"
+         :key="node.id"
+         class="card"
+-        :class="{ selected: selectedId === node.id }"
++        :class="{ selected: selection?.type === 'node' && selection.id === node.id }"
+         :style="{ left: node.x + 'px', top: node.y + 'px' }"
+         @pointerdown="start($event, node)"
+       >
+## 7.4
+--- App.vue
++++ App.vue
+@@ -154,11 +154,23 @@
+   end(e)
+   clearConnection(e)
+ }
++
++function onKeydown(e: KeyboardEvent) {
++  if (e.key !== 'Delete' && e.key !== 'Backspace') return
++  const current = selection.value
++  if (current?.type !== 'edge') return
++
++  e.preventDefault()
++  edges.value = edges.value.filter(edge => edge.id !== current.id)
++  selection.value = null
++}
+ </script>
+
+ <template>
+   <div
+     class="board"
++    tabindex="0"
++    @keydown.self="onKeydown"
+     @wheel.prevent="onWheel"
+     @pointerdown.self="start($event)"
+     @pointermove="pending ? moveConnection($event) : move($event)"
