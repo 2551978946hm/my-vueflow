@@ -10,7 +10,7 @@ export interface Rect extends Point {
   height: number
 }
 
-export type NodeBounds = 'viewport' | 'unbounded' | Rect
+export type NodeBounds = Rect
 export type HandlePosition = 'top' | 'right' | 'bottom' | 'left'
 export type HandleType = 'source' | 'target'
 
@@ -110,6 +110,7 @@ export interface FlowOptions {
   nodeTypes?: Record<string, Component>
   edgeTypes?: Record<string, Component>
   nodeBounds?: NodeBounds
+  autoPanOnNodeDrag?: boolean
   beforeSelect?: BeforeHook<FlowSelection>
   beforeDelete?: BeforeHook<FlowSelection>
   beforeConnect?: BeforeHook<FlowEdge>

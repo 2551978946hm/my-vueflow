@@ -7,7 +7,7 @@
 | 接口 | 用途 |
 | --- | --- |
 | `v-model:nodes`、`v-model:edges` | 必填。由父组件持有节点和连线数组，两者都允许为空 |
-| `node-bounds` | 拖动范围，支持当前视口、无限制或指定矩形 |
+| `node-bounds` | 默认不限制拖动范围，可指定画布坐标系中的矩形 |
 | `min-zoom`、`max-zoom` | 限制滚轮缩放、适应视图和重置视图的缩放范围 |
 | `fit-view`、`fit-view-options` | 开启初始适应并配置留白和适应时的缩放上限 |
 | `placing-node`、`@place` | 开启放置模式后，点击空白处触发事件并返回左上角坐标。父组件创建节点并关闭放置模式 |
@@ -23,7 +23,8 @@
 | `nodes`、`edges` | `FlowNode[]`、`FlowEdge[]` | 必填 |
 | `nodeTypes` | `Record<string, Component>` | 空对象 |
 | [`edgeTypes`](./base-edge.md) | `Record<string, Component>` | 未设置，使用内置渲染 |
-| `nodeBounds` | `NodeBounds` | `viewport` |
+| `nodeBounds` | `NodeBounds`（即 `Rect`） | 未设置，无限制 |
+| `autoPanOnNodeDrag` | boolean | true |
 | `placingNode`、`fitView`、`readOnly` | boolean | false |
 | `nodesDraggable`、`nodesConnectable`、`elementsSelectable` | boolean | true |
 | `minZoom`、`maxZoom` | number | 0.5、2 |
@@ -128,21 +129,19 @@ const edges = ref([])
 
 ## 节点拖动边界
 
-通过 `node-bounds` 配置单选和多选节点的拖动范围。多选拖动时，节点之间保持相对位置。
+默认可以把节点拖出当前视口。拖动时，指针靠近画布边缘会带动画布平移。设置 `:auto-pan-on-node-drag="false"` 可关闭自动平移，节点仍可拖出视口。
 
-| 取值 | 行为 |
-| --- | --- |
-| `"viewport"`（默认） | 节点外框限制在当前可见区域内，边界随画布平移和缩放变化 |
-| `"unbounded"` | 允许节点拖出视口，可平移画布或点击「适应视图」找回节点 |
-| `{ x, y, width, height }` | 限制在画布坐标系的固定矩形内。左上角可为负坐标，宽高需为正数 |
+要限制节点的活动范围，给 `node-bounds` 传入画布坐标系中的矩形。左上角坐标可以为负数，宽高必须为正数。平移或缩放视图不会改变矩形的位置和大小。
 
 ```vue
-<MyVueFlow v-model:nodes="nodes" v-model:edges="edges" node-bounds="unbounded" />
+<MyVueFlow
+  v-model:nodes="nodes"
+  v-model:edges="edges"
+  :node-bounds="{ x: -500, y: -300, width: 1000, height: 600 }"
+/>
 ```
 
-要限制在指定区域，可将上例的属性改成 `:node-bounds="{ x: -500, y: -300, width: 1000, height: 600 }"`。
-
-边界只影响拖动。切换范围不会改写已有节点的位置，越界节点可以向范围内拖回。Demo 默认开启「允许拖出视口」，关闭后恢复视口限制。
+多选拖动时，所有节点保持相对位置。任一节点的外框触及矩形边界，整组节点和自动平移都会在该方向停下。修改边界不会立即移动已有节点，越界的节点可以向范围内拖回。
 
 ## 缩放与适应视图
 
