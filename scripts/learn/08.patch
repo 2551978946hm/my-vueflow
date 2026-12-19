@@ -1,0 +1,181 @@
+## 8.1
+--- App.vue
++++ App.vue
+@@ -42,7 +42,11 @@
+ }
+
+ type Selection = { type: 'node' | 'edge', id: string }
+-const selection = ref<Selection | null>(null)
++const selection = ref<Selection[]>([])
++
++function isSelected(type: Selection['type'], id: string) {
++  return selection.value.some(item => item.type === type && item.id === id)
++}
+
+ type DragStart = {
+   id: number
+@@ -111,12 +115,12 @@
+
+ function selectEdge(e: PointerEvent, id: string) {
+   if (drag || pending.value || e.button !== 0) return
+-  selection.value = { type: 'edge', id }
++  selection.value = [{ type: 'edge', id }]
+ }
+
+ function start(e: PointerEvent, node?: FlowNode) {
+   if (drag || pending.value || e.button !== 0) return
+-  selection.value = node ? { type: 'node', id: node.id } : null
++  selection.value = node ? [{ type: 'node', id: node.id }] : []
+   const origin = node ?? viewport.value
+   drag = {
+     id: e.pointerId,
+@@ -157,7 +161,7 @@
+
+ function onKeydown(e: KeyboardEvent) {
+   if (e.key !== 'Delete' && e.key !== 'Backspace') return
+-  const current = selection.value
++  const [current] = selection.value
+   if (!current || drag || pending.value) return
+
+   e.preventDefault()
+@@ -169,7 +173,7 @@
+       edge.source !== current.id && edge.target !== current.id
+     )
+   }
+-  selection.value = null
++  selection.value = []
+ }
+ </script>
+
+@@ -193,7 +197,7 @@
+         <g v-for="edge in edgePoints" :key="edge.id">
+           <path
+             class="edge"
+-            :class="{ selected: selection?.type === 'edge' && selection.id === edge.id }"
++            :class="{ selected: isSelected('edge', edge.id) }"
+             :d="getPath(edge.start, edge.end)"
+           />
+           <path
+@@ -212,7 +216,7 @@
+         v-for="node in nodes"
+         :key="node.id"
+         class="card"
+-        :class="{ selected: selection?.type === 'node' && selection.id === node.id }"
++        :class="{ selected: isSelected('node', node.id) }"
+         :style="{ left: node.x + 'px', top: node.y + 'px' }"
+         @pointerdown="start($event, node)"
+       >
+## 8.2
+--- App.vue
++++ App.vue
+@@ -113,13 +113,21 @@
+   if (pending.value?.pointerId === e.pointerId) pending.value = null
+ }
+
++function toggleSelection(type: Selection['type'], id: string) {
++  const index = selection.value.findIndex(item => item.type === type && item.id === id)
++  if (index === -1) selection.value.push({ type, id })
++  else selection.value.splice(index, 1)
++}
++
+ function selectEdge(e: PointerEvent, id: string) {
+   if (drag || pending.value || e.button !== 0) return
++  if (e.ctrlKey || e.metaKey) return toggleSelection('edge', id)
+   selection.value = [{ type: 'edge', id }]
+ }
+
+ function start(e: PointerEvent, node?: FlowNode) {
+   if (drag || pending.value || e.button !== 0) return
++  if (node && (e.ctrlKey || e.metaKey)) return toggleSelection('node', node.id)
+   selection.value = node ? [{ type: 'node', id: node.id }] : []
+   const origin = node ?? viewport.value
+   drag = {
+@@ -161,6 +169,7 @@
+
+ function onKeydown(e: KeyboardEvent) {
+   if (e.key !== 'Delete' && e.key !== 'Backspace') return
++  if (selection.value.length !== 1) return
+   const [current] = selection.value
+   if (!current || drag || pending.value) return
+
+## 8.3
+--- App.vue
++++ App.vue
+@@ -50,12 +50,12 @@
+
+ type DragStart = {
+   id: number
+-  node?: FlowNode
+   clientX: number
+   clientY: number
+-  x: number
+-  y: number
+-}
++} & (
++  | { type: 'pan', x: number, y: number }
++  | { type: 'nodes', origins: { node: FlowNode, x: number, y: number }[] }
++)
+
+ let drag: DragStart | null = null
+
+@@ -128,34 +128,38 @@
+ function start(e: PointerEvent, node?: FlowNode) {
+   if (drag || pending.value || e.button !== 0) return
+   if (node && (e.ctrlKey || e.metaKey)) return toggleSelection('node', node.id)
+-  selection.value = node ? [{ type: 'node', id: node.id }] : []
+-  const origin = node ?? viewport.value
+-  drag = {
+-    id: e.pointerId,
+-    node,
+-    clientX: e.clientX, clientY: e.clientY,
+-    x: origin.x, y: origin.y,
+-  }
+-}
+-
+-function getNodePosition(start: DragStart, e: PointerEvent) {
+-  const dx = (e.clientX - start.clientX) / viewport.value.zoom
+-  const dy = (e.clientY - start.clientY) / viewport.value.zoom
+-
+-  // * 位移从按下时算起，始终加在节点的起始坐标上，避免重复累加。
+-  return { x: start.x + dx, y: start.y + dy }
++  const pointer = { id: e.pointerId, clientX: e.clientX, clientY: e.clientY }
++  if (!node) {
++    selection.value = []
++    const { x, y } = viewport.value
++    drag = { ...pointer, type: 'pan', x, y }
++    return
++  }
++
++  if (!isSelected('node', node.id)) {
++    selection.value = [{ type: 'node', id: node.id }]
++  }
++  const origins = nodes.value
++    .filter(item => isSelected('node', item.id))
++    .map(node => ({ node, x: node.x, y: node.y }))
++  drag = { ...pointer, type: 'nodes', origins }
+ }
+
+ function move(e: PointerEvent) {
+   if (!drag || drag.id !== e.pointerId) return
+-  if (!drag.node) {
+-    viewport.value.x = drag.x + (e.clientX - drag.clientX)
+-    viewport.value.y = drag.y + (e.clientY - drag.clientY)
++  const dx = e.clientX - drag.clientX
++  const dy = e.clientY - drag.clientY
++  if (drag.type === 'pan') {
++    viewport.value.x = drag.x + dx
++    viewport.value.y = drag.y + dy
+     return
+   }
+-  const { x, y } = getNodePosition(drag, e)
+-  drag.node.x = x
+-  drag.node.y = y
++
++  const { zoom } = viewport.value
++  for (const { node, x, y } of drag.origins) {
++    node.x = x + dx / zoom
++    node.y = y + dy / zoom
++  }
+ }
+
+ function end(e: PointerEvent) {

@@ -90,6 +90,7 @@ sidebar['/learn/'] = [{
     { text: '05 画布平移与缩放', link: '/learn/05' },
     { text: '06 交互中断与状态清理', link: '/learn/06' },
     { text: '07 节点与连线的选中和删除', link: '/learn/07' },
+    { text: '08 多选与批量操作', link: '/learn/08' },
   ],
 }]
 
