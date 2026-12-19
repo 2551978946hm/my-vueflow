@@ -80,15 +80,18 @@ test('oversize bounds stay centered at minZoom and fit options obey global limit
   assert.equal(toolbar().zoom, 0.75)
 })
 
-function mockWheelEvent(t: TestContext) {
-  browserMocks.WheelEvent = { DOM_DELTA_LINE: 1, DOM_DELTA_PAGE: 2 }
-  t.after(() => { delete browserMocks.WheelEvent })
+function wheel(canvas: EventTarget, options: Partial<WheelEvent>) {
+  const event = Object.assign(new Event('wheel', { cancelable: true }), {
+    clientX: 0, clientY: 0, deltaMode: 0, ...options,
+  })
+  canvas.dispatchEvent(event)
+  assert.ok(event.defaultPrevented)
 }
 
 test('manual padding, vertical fit, hidden canvas and wheel zoom', async t => {
   const { resize, props, flow, toolbar, root } = mount(t, {
     nodes: [{ id: 'a', x: 0, y: 0 }, { id: 'b', x: 0, y: 948 }],
-    minZoom: 0.2, maxZoom: 1.25, fitViewOptions: { padding: 50 }, zoomAtPointer: false,
+    minZoom: 0.2, maxZoom: 1.25, fitViewOptions: { padding: 50 },
   })
   resize(0, 0)
   flow.fitView()
@@ -102,10 +105,9 @@ test('manual padding, vertical fit, hidden canvas and wheel zoom', async t => {
   flow.fitView({ padding: 0 })
   await nextTick()
   assert.equal(toolbar().zoom, 0.6)
-  mockWheelEvent(t)
   const canvas = tree(root).find(el => el.tag === 'section')!
   for (const [deltaY, limit] of [[100, props.minZoom], [-100, props.maxZoom]]) {
-    for (let i = 0; i < 15; i++) canvas.props.onWheel({ deltaY, deltaMode: 0, preventDefault() {} })
+    for (let i = 0; i < 15; i++) wheel(canvas, { deltaY, deltaMode: 0 })
     await nextTick()
     assert.equal(toolbar().zoom, limit)
   }
@@ -114,23 +116,41 @@ test('manual padding, vertical fit, hidden canvas and wheel zoom', async t => {
 test('wheel units produce equivalent zoom and preserve the pointer anchor', t => {
   const { root, flow } = mount(t, {})
   const canvas = tree(root).find(el => el.tag === 'section')!
-  mockWheelEvent(t)
   for (const [deltaMode, deltaY] of [[0, -500], [1, -20], [2, -1]]) {
     flow.resetView()
-    canvas.props.onWheel({ deltaMode, deltaY, clientX: 80, clientY: 40, preventDefault() {} })
+    wheel(canvas, { deltaMode, deltaY, clientX: 80, clientY: 40 })
     assert.deepEqual(flow.getViewport(), { x: -80, y: -40, zoom: 2 })
   }
 })
 
-test('only macOS Ctrl-wheel applies the pinch multiplier', t => {
-  const { root, flow } = mount(t, { zoomAtPointer: false })
+test('wheel, pointer pan and viewport API share the same D3 transform', async t => {
+  const { root, flow, props } = mount(t, { maxZoom: 4 })
   const canvas = tree(root).find(el => el.tag === 'section')!
-  mockWheelEvent(t)
+  canvas.getBoundingClientRect = () => ({ left: 12, top: 20 })
+  const pointer = { currentTarget: canvas, target: canvas, clientX: 92, clientY: 60, button: 0, pointerId: 1, isPrimary: true }
+  flow.setViewport({ x: 20, y: 10, zoom: 2 })
+  canvas.props.onPointerdown(pointer)
+  wheel(canvas, { deltaY: -500 })
+  canvas.props.onPointermove({ ...pointer, clientX: 102, clientY: 65 })
+  canvas.props.onPointerup(pointer)
+  assert.deepEqual(flow.getViewport(), { x: 30, y: 15, zoom: 2 })
+  wheel(canvas, { deltaY: -500, clientX: 92, clientY: 60 })
+  assert.deepEqual(flow.getViewport(), { x: -20, y: -10, zoom: 4 })
+  props.maxZoom = 3
+  await nextTick()
+  flow.resetView()
+  wheel(canvas, { deltaY: -1000, clientX: 92, clientY: 60 })
+  assert.deepEqual(flow.getViewport(), { x: -160, y: -80, zoom: 3 })
+})
+
+test('only macOS Ctrl-wheel applies the pinch multiplier', t => {
+  const { root, flow } = mount(t, {})
+  const canvas = tree(root).find(el => el.tag === 'section')!
   let userAgent = 'Windows NT'
   t.mock.getter(navigator, 'userAgent', () => userAgent)
   function zoomAfterWheel(ctrlKey: boolean) {
     flow.resetView()
-    canvas.props.onWheel({ deltaMode: 0, deltaY: 25, ctrlKey, preventDefault() {} })
+    wheel(canvas, { deltaMode: 0, deltaY: 25, ctrlKey })
     return flow.getViewport().zoom
   }
   assert.equal(zoomAfterWheel(true), 2 ** -0.05)

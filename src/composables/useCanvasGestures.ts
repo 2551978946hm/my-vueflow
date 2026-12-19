@@ -1,3 +1,5 @@
+import { zoomTransform } from 'd3-zoom'
+import { pointer } from 'd3-selection'
 import { computed, watch } from 'vue'
 import { nodeWidth, nodeHeight } from '../core/geometry.js'
 import type { FlowState } from './useFlowState.js'
@@ -5,7 +7,7 @@ import type { Selection } from './useSelection.js'
 
 export function useCanvasGestures(state: FlowState, selection: Selection) {
   const {
-    props, emit, canvas, canvasPoint, zoom, pan, clampZoom,
+    props, emit, canvas, canvasPoint, translateTo,
     busy, canStart, placing, panStart, marquee, suppressClick,
   } = state
   const { selectInBox, requestSelection } = selection
@@ -14,43 +16,20 @@ export function useCanvasGestures(state: FlowState, selection: Selection) {
     if (!enabled) marquee.value = null
   })
 
-  function wheelZoom(event: WheelEvent) {
-    const mode = event.deltaMode
-    if (!event.deltaY || busy.value) return
-    const sensitivity = mode === WheelEvent.DOM_DELTA_LINE ? 0.05
-      : mode === WheelEvent.DOM_DELTA_PAGE ? 1 : 0.002
-    // * macOS 触控板捏合会产生带 Ctrl 标记的小幅滚轮事件，沿用 xyflow 的倍率。
-    const factor = event.ctrlKey && typeof navigator !== 'undefined' && navigator.userAgent.includes('Mac') ? 10 : 1
-    const delta = -event.deltaY * sensitivity * factor
-    const nextZoom = clampZoom(zoom.value * 2 ** delta)
-    if (props.zoomAtPointer) {
-      const { x: worldX, y: worldY } = canvasPoint(event)
-
-      // * Keep the same scene point under the pointer as its scale changes.
-      pan.value.x += worldX * (zoom.value - nextZoom)
-      pan.value.y += worldY * (zoom.value - nextZoom)
-    }
-    zoom.value = nextZoom
-  }
-
   function startPan(event: PointerEvent) {
-    panStart.value = {
-      pointerId: event.pointerId,
-      pointerX: event.clientX,
-      pointerY: event.clientY,
-      x: pan.value.x,
-      y: pan.value.y,
-    }
     const target = event.currentTarget as Element
+    const point = pointer(event, target)
+    const [x, y] = zoomTransform(target).invert(point)
+    panStart.value = { pointerId: event.pointerId, x, y, pointerX: point[0], pointerY: point[1] }
     target.setPointerCapture(event.pointerId)
   }
 
   function movePan(event: PointerEvent) {
     const start = panStart.value
     if (start?.pointerId !== event.pointerId) return
-    if (event.clientX !== start.pointerX || event.clientY !== start.pointerY) suppressClick.value = true
-    pan.value.x = start.x + (event.clientX - start.pointerX)
-    pan.value.y = start.y + (event.clientY - start.pointerY)
+    const point = pointer(event, canvas.value!)
+    if (point[0] !== start.pointerX || point[1] !== start.pointerY) suppressClick.value = true
+    translateTo(start.x, start.y, point)
   }
 
   function endPan(event: PointerEvent) {
@@ -107,5 +86,5 @@ export function useCanvasGestures(state: FlowState, selection: Selection) {
     else emit('canvas-dblclick', canvasPoint(event), event)
   }
 
-  return { wheelZoom, pressCanvas, canvasClick, movePan, moveMarquee, endCanvasGesture, box }
+  return { pressCanvas, canvasClick, movePan, moveMarquee, endCanvasGesture, box }
 }
