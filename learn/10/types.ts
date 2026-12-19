@@ -25,6 +25,7 @@ export interface FlowEdge {
 export interface PendingConnection {
   pointerId: number
   source: string
+  target?: string
   start: Point
   end: Point
 }

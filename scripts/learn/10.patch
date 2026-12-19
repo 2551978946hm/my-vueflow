@@ -51,21 +51,39 @@
    }
    clearConnection(e)
 ## 10.4
+--- types.ts
++++ types.ts
+@@ -25,6 +25,7 @@
+ export interface PendingConnection {
+   pointerId: number
+   source: string
++  target?: string
+   start: Point
+   end: Point
+ }
 --- App.vue
 +++ App.vue
-@@ -132,6 +132,11 @@
+@@ -125,6 +125,7 @@
+   const current = pending.value
+   if (!current || current.pointerId !== e.pointerId) return
+   current.end = toFlow(boardPoint(e))
++  current.target = e.target instanceof HTMLElement ? e.target.dataset.target : undefined
+ }
+
+ let nextEdgeId = 1
+@@ -132,6 +133,11 @@
  function canConnect(source: string, target: string) {
    if (source === target) return false
    return !edges.value.some(edge => edge.source === source && edge.target === target)
 +}
 +
 +function targetClass(handle: HandleProps, id: string) {
-+  if (handle.type !== 'target' || !pending.value) return
++  if (handle.type !== 'target' || pending.value?.target !== id) return
 +  return canConnect(pending.value.source, id) ? 'valid' : 'invalid'
  }
 
  function finishConnection(e: PointerEvent) {
-@@ -297,7 +302,7 @@
+@@ -297,7 +303,7 @@
            :key="handle.id"
            class="handle"
            :data-target="handle.type === 'target' ? node.id : undefined"
@@ -74,7 +92,7 @@
              connecting: handle.type === 'source' && pending?.source === node.id
            }]"
            @pointerdown.stop="beginConnection($event, node, handle)"
-@@ -393,4 +398,13 @@
+@@ -393,4 +399,13 @@
  .handle.bottom { left: 50%; top: 100%; }
  .handle.source { cursor: crosshair; }
  .handle.connecting { box-shadow: 0 0 0 4px #635bff44; }

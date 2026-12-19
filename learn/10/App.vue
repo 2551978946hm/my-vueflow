@@ -125,6 +125,7 @@ function moveConnection(e: PointerEvent) {
   const current = pending.value
   if (!current || current.pointerId !== e.pointerId) return
   current.end = toFlow(boardPoint(e))
+  current.target = e.target instanceof HTMLElement ? e.target.dataset.target : undefined
 }
 
 let nextEdgeId = 1
@@ -143,7 +144,7 @@ function canConnect(source: string, target: string) {
 }
 
 function targetClass(handle: HandleProps, id: string) {
-  if (handle.type !== 'target' || !pending.value) return
+  if (handle.type !== 'target' || pending.value?.target !== id) return
   return canConnect(pending.value.source, id) ? 'valid' : 'invalid'
 }
 
