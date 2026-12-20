@@ -27,7 +27,7 @@
 | `viewport-change` | 平移或缩放变化时返回 `{ x, y, zoom }`，其中 x 和 y 是视口平移的像素值 |
 | `delete` | 返回 `{ nodes, edges }`，包含本次删除的节点和连线，包括随节点删除的关联线 |
 
-只读模式仍会报告点击、视口和选择变化。节点和连线的双击编辑事件仅在可编辑时触发。示例见 [demo/App.vue](https://github.com/2551978946hm/my-vueflow/blob/main/demo/App.vue)。
+只读模式仍会报告点击、视口和选择变化。节点和连线的双击编辑事件仅在可编辑时触发。示例见 [playground/approval/App.vue](https://github.com/2551978946hm/my-vueflow/blob/main/playground/approval/App.vue)。
 
 ## 模型与编辑
 
@@ -50,7 +50,7 @@
 ```vue
 <script setup>
 import { ref } from 'vue'
-import { MyVueFlow } from '../src'
+import { MyVueFlow } from 'my-vueflow'
 
 const nodes = ref([{ id: 'a', type: 'start', x: 20, y: 60 }])
 const edges = ref([])
@@ -72,7 +72,7 @@ function beforeDelete({ nodes, edges }) {
 </template>
 ```
 
-Demo 的「删除前确认」开关默认关闭，开启后可体验异步弹窗，见 [demo/App.vue](https://github.com/2551978946hm/my-vueflow/blob/main/demo/App.vue)。等待期间工具栏的 `busy` 为真，画布不接受重复操作。节点、连线或交互权限发生变化时，过期的确认结果会被丢弃。
+审批流程的「删除前确认」开关默认关闭，开启后可体验异步弹窗，见 [playground/approval/App.vue](https://github.com/2551978946hm/my-vueflow/blob/main/playground/approval/App.vue)。等待期间工具栏的 `busy` 为真，画布不接受重复操作。节点、连线或交互权限发生变化时，过期的确认结果会被丢弃。
 
 - 钩子参数应按只读数据使用。删除与连接钩子也适用于组件实例上的相应写入方法。父组件直接更新绑定数组时不触发钩子。
 - 拒绝删除会保留选中项，拒绝连线仍会收到 `connect-end(null)`，成功通知 `delete` 和 `connect` 仅在实际更新后触发。

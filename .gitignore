@@ -1,7 +1,6 @@
 node_modules/
 .pnpm-store/
 dist/
-/dist-demo/
 coverage/
 .vite/
 *.tsbuildinfo
@@ -22,6 +21,5 @@ coverage/
 /重要知识点.md
 
 /docs/.vitepress/cache/
-/docs/public/demo/
 /docs/learn/generated/
 /docs/public/playground/

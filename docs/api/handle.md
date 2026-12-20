@@ -6,7 +6,7 @@
 
 ```vue
 <script setup>
-import { Handle } from '../src'
+import { Handle } from 'my-vueflow'
 defineProps({ node: Object, data: Object, selected: Boolean })
 </script>
 
@@ -39,7 +39,7 @@ const edges = ref([
 ])
 ```
 
-旧连线省略端口 ID 时使用对应方向的第一个端口。指定的端口不存在时，画布暂时隐藏连线并保留数据。完整示例见 [ReviewNode.vue](https://github.com/2551978946hm/my-vueflow/blob/main/demo/ReviewNode.vue)。
+旧连线省略端口 ID 时使用对应方向的第一个端口。指定的端口不存在时，画布暂时隐藏连线并保留数据。完整示例见 [ReviewNode.vue](https://github.com/2551978946hm/my-vueflow/blob/main/playground/approval/ReviewNode.vue)。
 
 [尝试多端口连线](../examples/handles.md)
 

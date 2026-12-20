@@ -2,11 +2,9 @@ import tailwindcss from '@tailwindcss/vite'
 import { defineConfig } from 'vite'
 import vue from '@vitejs/plugin-vue'
 
-export default defineConfig(({ mode }) => ({
+export default defineConfig({
   plugins: [tailwindcss(), vue()],
-  root: mode === 'library' ? '.' : 'demo',
-  server: { port: 5175 },
-  build: mode === 'library' ? {
+  build: {
     lib: {
       entry: 'src/index.ts',
       formats: ['es'],
@@ -14,8 +12,5 @@ export default defineConfig(({ mode }) => ({
       cssFileName: 'style',
     },
     rolldownOptions: { external: ['vue'] },
-  } : {
-    outDir: '../dist-demo',
-    emptyOutDir: true,
   },
-}))
+})

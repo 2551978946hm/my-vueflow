@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { BaseEdge, type EdgeProps } from '../src'
+import { BaseEdge, type EdgeProps } from 'my-vueflow'
 
 defineProps<EdgeProps<{ color: string }>>()
 </script>

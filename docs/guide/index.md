@@ -7,7 +7,7 @@ my-vueflow 是一个用 Vue 3 和 TypeScript 编写的流程图组件库。它�
 ## 从哪里开始
 
 - 想先试一下？在[交互示例](../examples/index.md)中拖动节点、创建连接或切换只读。
-- 想在本地修改代码？按[快速开始](./quick-start.md)运行仓库中的 Demo。
+- 想在本地修改代码？按[快速开始](./quick-start.md)运行本地 Playground。
 - 已经在写节点？查阅 [MyVueFlow 的属性和插槽](../api/flow.md)与 [Handle](../api/handle.md)。
 
 ## 功能边界
