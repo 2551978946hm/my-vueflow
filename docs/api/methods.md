@@ -47,6 +47,26 @@ async function createFlow() {
 
 删除会经过 `beforeDelete`，成功后触发 `delete`。新增或改变连线端点会经过 `beforeConnect`，成功后触发 `connect`。仅修改标签不会触发连接事件。拖动、端口连线和选择开关只限制手势，直接更新坐标不会模拟拖动。
 
+### 坐标转换
+
+两个方法都接收并同步返回 `{ x, y }`。屏幕坐标以浏览器可视区域左上角为原点，单位为 CSS 像素。画布坐标与节点的 `x`、`y` 使用同一坐标系。
+
+| 方法 | 用途 |
+| --- | --- |
+| `screenToFlowPosition(point)` | 把鼠标或拖放事件的 `clientX`、`clientY` 转为画布坐标，例如确定新节点的落点 |
+| `flowToScreenPosition(point)` | 把画布坐标转为屏幕坐标，例如定位挂载到页面上的固定定位菜单 |
+
+```ts
+function onDrop(event: DragEvent) {
+  const api = flow.value
+  if (!api) return
+  const point = api.screenToFlowPosition({ x: event.clientX, y: event.clientY })
+  return api.addNode({ id: crypto.randomUUID(), ...point })
+}
+```
+
+例如，画布内沿左侧距浏览器可视区域左侧 100px，视口向右平移 200px，缩放为 2 倍。此时 `clientX` 为 500 的落点对应画布横坐标 `(500 - 100 - 200) / 2 = 100`。调用 `flowToScreenPosition` 反向转换，得到的横坐标仍为 500。无需另加页面滚动距离。
+
 ### 视图控制
 
 | 方法 | 说明 |

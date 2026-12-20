@@ -1,7 +1,7 @@
 import { select } from 'd3-selection'
 import { zoom as createZoom, zoomIdentity, type D3ZoomEvent, type ZoomTransform } from 'd3-zoom'
 import type { Ref } from 'vue'
-import type { FitViewOptions, FlowNode, FlowOptions, Viewport } from '../types.js'
+import type { FitViewOptions, FlowNode, FlowOptions, Point, Viewport } from '../types.js'
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import type { NodeDimensions } from './useNodeDimensions.js'
 
@@ -48,6 +48,26 @@ export function useViewport(props: FlowOptions, nodes: Ref<FlowNode[]>, canvas: 
 
   function translateTo(x: number, y: number, point: [number, number]) {
     if (canvas.value) select(canvas.value).call(behavior.translateTo, x, y, point)
+  }
+
+  function clientOrigin() {
+    const el = canvas.value
+    if (!el) return null
+    const { left, top } = el.getBoundingClientRect()
+    // * 视口从画布边框内侧开始，直接读取平移量可避免等待 DOM 更新。
+    return { x: left + el.clientLeft + pan.value.x, y: top + el.clientTop + pan.value.y }
+  }
+
+  function screenToFlowPosition(point: Point): Point {
+    const origin = clientOrigin()
+    if (!origin) return point
+    return { x: (point.x - origin.x) / zoom.value, y: (point.y - origin.y) / zoom.value }
+  }
+
+  function flowToScreenPosition(point: Point): Point {
+    const origin = clientOrigin()
+    if (!origin) return point
+    return { x: point.x * zoom.value + origin.x, y: point.y * zoom.value + origin.y }
   }
 
   function getViewport() {
@@ -149,6 +169,7 @@ export function useViewport(props: FlowOptions, nodes: Ref<FlowNode[]>, canvas: 
   })
 
   const viewApi = {
+    screenToFlowPosition, flowToScreenPosition,
     getViewport, setViewport, setCenter, zoomTo, fitView, resetView,
     zoomIn: () => zoomTo(zoom.value * 1.2),
     zoomOut: () => zoomTo(zoom.value / 1.2),

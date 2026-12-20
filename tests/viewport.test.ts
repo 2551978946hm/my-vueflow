@@ -398,7 +398,6 @@ test('canvas clicks use world coordinates and edge labels share edge click event
   await nextTick()
   assert.deepEqual(views, [{ x: 10, y: 0, zoom: 1 }])
   assert.equal(clicks.length, 0)
-  tree(root).find(el => el.tag === 'svg')!.getBoundingClientRect = () => ({ left: 10, top: 0 })
   canvas.props.onPointerdown(pointer)
   canvas.props.onPointerup(pointer)
   canvas.props.onClick(pointer)
@@ -668,4 +667,23 @@ test('API releases the queue when a stale deletion dialog remains open', { timeo
   assert.equal(await removal, false)
   assert.equal(await flow.updateNode('a', { y: 10 }), true)
   assert.deepEqual(flow.getNode('a'), { id: 'a', x: 50, y: 10 })
+})
+
+test('coordinate methods use the current viewport and canvas inner edge even before render', t => {
+  const { flow, root } = mount(t, { readOnly: true })
+  const canvas = tree(root).find(el => el.tag === 'section')!
+  Object.assign(canvas, { clientLeft: 1, clientTop: 2 })
+  let top = 40
+  canvas.getBoundingClientRect = () => ({ left: 100, top })
+  flow.setViewport({ x: 20, y: -10, zoom: 1.5 })
+  const point = { x: -12, y: 3.5 }
+  const client = { x: 103, y: 37.25 }
+  assert.deepEqual(flow.flowToScreenPosition(point), client)
+  assert.deepEqual(flow.screenToFlowPosition(client), point)
+
+  top -= 80
+  assert.deepEqual(flow.flowToScreenPosition(point), { x: 103, y: -42.75 })
+  flow.setViewport({ x: -5, y: 12, zoom: 0.7 })
+  const result = flow.screenToFlowPosition(flow.flowToScreenPosition(point))
+  assert.ok(Math.abs(result.x - point.x) < 1e-10 && Math.abs(result.y - point.y) < 1e-10)
 })
