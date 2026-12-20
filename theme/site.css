@@ -1,0 +1,40 @@
+:root {
+  --vp-c-bg: #fff;
+  --vp-c-bg-soft: #f6f6f7;
+  --site-font: 'Inter', ui-sans-serif, system-ui, sans-serif;
+  --site-hover: color-mix(in srgb, var(--vp-c-brand-1) 9%, transparent);
+  --site-active: color-mix(in srgb, var(--vp-c-brand-1) 17%, transparent);
+  --site-outline: color-mix(in srgb, var(--vp-c-brand-1) 20%, transparent);
+  --site-gradient: linear-gradient(115deg,#4d5eff,#7b40e9);
+  --vp-c-brand-1: #5547df;
+  --vp-c-brand-2: #6c58ef;
+  --vp-c-brand-3: #635bff;
+  --vp-c-brand-soft: #6961fe12;
+  --vp-c-text-1: #161a32;
+  --vp-c-text-2: #59627b;
+  --vp-c-divider: #e4e6f2;
+  --vp-c-bg-alt: #f8f9ff;
+}
+html.dark {
+  --vp-c-brand-1: #b5abff;
+  --vp-c-brand-2: #9487ff;
+  --vp-c-brand-soft: #9183ff20;
+  --vp-c-text-1: #f2f4ff;
+  --vp-c-text-2: #bac2da;
+  --vp-c-divider: #363950;
+  --vp-c-bg: #111426;
+  --vp-c-bg-alt: #0d1020;
+  --vp-c-bg-soft: #1b2036;
+}
+body .mvf {
+  --mvf-color-primary: #7565ff;
+  --mvf-surface: var(--vp-c-bg);
+  --mvf-background: var(--vp-c-bg-alt);
+  --mvf-border-color: var(--vp-c-divider);
+  --mvf-grid-color: #cbd0e9;
+  --mvf-text-color: var(--vp-c-text-1);
+  --mvf-edge-color: #8980e6;
+  --mvf-node-radius: 10px;
+  color: var(--mvf-text-color);
+}
+html.dark .mvf { --mvf-grid-color: #373956; --mvf-selection-fill: #4a4184; }

@@ -54,7 +54,14 @@ onMounted(() => list.value?.querySelector('[aria-current]')?.scrollIntoView({ bl
 <template>
   <aside aria-label="示例目录">
     <ElInput v-model="query" clearable placeholder="搜索示例或教程" aria-label="搜索示例或教程"
-      @keydown.esc="query = ''" />
+      @keydown.esc="query = ''">
+      <template #prefix>
+        <svg width="15" height="15" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6">
+          <circle cx="8" cy="8" r="6" />
+          <path d="m12.5 12.5 5 5" />
+        </svg>
+      </template>
+    </ElInput>
     <div ref="list" class="directory">
       <p v-if="!results.length">未找到匹配的示例或教程</p>
       <section v-for="section in results" :key="section.title">
@@ -81,14 +88,14 @@ onMounted(() => list.value?.querySelector('[aria-current]')?.scrollIntoView({ bl
 </template>
 
 <style scoped>
-aside { display: flex; flex-direction: column; height: 100%; min-height: 0; background: var(--surface); }
+aside { display: flex; flex-direction: column; height: 100%; min-height: 0; background: var(--soft); }
 .el-input { margin: 14px 12px 10px; width: auto; }
 .directory { overflow: auto; padding: 0 10px 16px; scrollbar-width: thin; }
 section + section { border-top: 1px solid var(--line); margin-top: 8px; padding-top: 8px; }
 button, a {
   display: block; box-sizing: border-box; width: 100%; background: none; border: 0;
-  border-radius: 7px; padding: 7px 10px; color: var(--muted); text-align: left;
-  font: 14px/1.5 system-ui, sans-serif; text-decoration: none; cursor: pointer;
+  border-radius: 8px; padding: 7px 10px; color: var(--muted); text-align: left;
+  font: 500 14px/1.5 var(--site-font); text-decoration: none; cursor: pointer;
 }
 button { display: flex; align-items: center; gap: 9px; }
 button:disabled { cursor: default; }
@@ -101,7 +108,7 @@ button[aria-expanded=true]::before { transform: rotate(45deg); }
 .chapter { font-size: 13px; padding-left: 16px; }
 a { padding-left: 27px; }
 .chapter ~ a { padding-left: 32px; font-size: 13px; }
-button:enabled:hover, a:hover, a[aria-current] { background: var(--soft); color: var(--accent); }
-a[aria-current] { font-weight: 600; box-shadow: inset 3px 0 var(--accent); }
+button:enabled:hover, a:hover, a:focus-visible { background: var(--site-hover); color: var(--accent); }
+a[aria-current] { color: var(--accent); background: var(--site-active); box-shadow: inset 0 0 0 1px var(--site-outline); }
 p { text-align: center; color: var(--muted); font-size: 13px; }
 </style>

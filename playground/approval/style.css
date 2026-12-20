@@ -1,5 +1,5 @@
 :root {
-  font-family: Inter, system-ui, sans-serif;
+  font-family: var(--site-font);
   color: var(--el-text-color-primary);
   background: var(--el-fill-color-light);
 }
@@ -17,12 +17,12 @@ h1 { margin: 0; font-size: 28px; }
   overflow-wrap: anywhere;
   border-radius: 0 10px 10px 0;
 }
-.node-list strong { color: #334155; }
-.node-list div { padding: 4px 8px; background: #f1f5f9; border-radius: 4px; }
+.node-list strong { color: var(--vp-c-text-1); }
+.node-list div { padding: 4px 8px; background: var(--vp-c-bg-soft); border-radius: 4px; }
 .list-toggle {
   border: 0;
   border-radius: 0 8px 8px 0;
-  background: #4756ce;
+  background: var(--site-gradient);
   color: white;
   padding: 10px 6px;
   writing-mode: vertical-rl;

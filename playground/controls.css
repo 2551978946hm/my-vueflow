@@ -1,0 +1,28 @@
+html:root, html:root.dark {
+  --el-color-primary: var(--vp-c-brand-1);
+  --el-color-primary-light-3: var(--vp-c-brand-2);
+  --el-color-primary-light-5: color-mix(in srgb, var(--vp-c-brand-1) 50%, var(--vp-c-bg));
+  --el-color-primary-light-7: var(--site-outline);
+  --el-color-primary-light-8: var(--site-active);
+  --el-color-primary-light-9: var(--site-hover);
+  --el-color-primary-dark-2: var(--vp-c-brand-1);
+  --el-text-color-primary: var(--vp-c-text-1);
+  --el-text-color-regular: var(--vp-c-text-2);
+  --el-text-color-placeholder: var(--vp-c-text-2);
+  --el-bg-color: var(--vp-c-bg);
+  --el-bg-color-overlay: var(--vp-c-bg);
+  --el-fill-color-blank: var(--vp-c-bg);
+  --el-fill-color-light: var(--vp-c-bg-alt);
+  --el-fill-color: var(--vp-c-bg-soft);
+  --el-border-color: var(--vp-c-divider);
+  --el-border-color-light: var(--vp-c-divider);
+  --el-border-color-lighter: var(--vp-c-divider);
+  --el-border-radius-base: 8px;
+  --el-font-family: var(--site-font);
+}
+.el-button.el-button--primary:not(.is-plain) {
+  background: var(--site-gradient);
+  border-color: transparent;
+  color: white;
+}
+.el-button.el-button--primary:enabled:hover { filter: brightness(1.1); }

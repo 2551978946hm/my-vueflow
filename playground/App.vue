@@ -11,6 +11,9 @@ import vueUrl from 'vue/dist/vue.runtime.esm-browser.js?url'
 import shimsUrl from 'es-module-shims?url'
 import elementUrl from 'element-plus/dist/index.full.min.mjs?url'
 import elementCss from 'element-plus/dist/index.css?url'
+import siteCss from '../theme/site.css?inline'
+import controlsCss from './controls.css?inline'
+import elementDarkCss from 'element-plus/theme-chalk/dark/css-vars.css?url'
 import approvalCss from './approval/style.css?url'
 import flowUrl from '../dist/my-vueflow.js?url'
 import flowCss from '../dist/style.css?url'
@@ -52,24 +55,34 @@ viewport.addEventListener('change', resize)
 onUnmounted(() => viewport.removeEventListener('change', resize))
 
 const repl = ref<InstanceType<typeof Repl>>()
-const theme = ref<'dark' | 'light'>('light')
+// * 与官网共用 VitePress 的外观偏好，未指定时跟随系统。
+const appearanceKey = 'vitepress-theme-appearance'
+const systemTheme = matchMedia('(prefers-color-scheme: dark)')
+function readTheme(): 'dark' | 'light' {
+  try {
+    const saved = localStorage.getItem(appearanceKey)
+    if (saved === 'dark' || saved === 'light') return saved
+  } catch { /* ! 禁用存储时仍可使用系统主题。 */ }
+  return systemTheme.matches ? 'dark' : 'light'
+}
+const theme = ref(readTheme())
 let original = ''
 const store = useStore({
   builtinImportMap: ref({ imports: { vue: vueUrl, 'my-vueflow': flowUrl, 'element-plus': elementUrl } }),
   resourceLinks: ref({ esModuleShims: shimsUrl }),
 })
 
-const styles = id === 'approval' ? [flowCss, elementCss, approvalCss] : id.startsWith('learn-') ? [] : [flowCss]
+const styles = id === 'approval' ? [flowCss, elementCss, elementDarkCss, approvalCss] : id.startsWith('learn-') ? [] : [flowCss]
 const previewOptions = {
   headHTML: styles.map(url => `<link rel="stylesheet" href="${url}">`).join('') + `
     <style>
-      body { margin: 0; font: 14px/1.6 system-ui, sans-serif; color: #161a32; background: white; }
+      ${siteCss}
+      ${id === 'approval' ? controlsCss : ''}
+      body { margin: 0; font: 14px/1.6 var(--site-font); color: var(--vp-c-text-1); background: var(--vp-c-bg); }
       #app > :is(label, button, output) { display: inline-flex; align-items: center; gap: 4px; margin: 10px 0 10px 10px; }
       #app > .mvf { height: calc(100dvh - 72px); min-height: 320px; border-radius: 0; }
       #app > .mvf:only-child { height: 100dvh; border: 0; }
-      html.dark body { background: #171a2a; color: #f2f4ff; }
-      html.dark .mvf { --mvf-background: #171a2a; --mvf-grid-color: #393e59; --mvf-edge-color: #abb6d9; }
-      input { accent-color: #635bff; }
+      input { accent-color: var(--vp-c-brand-1); }
     </style>`,
 }
 
@@ -89,7 +102,6 @@ function start(files: Files) {
 onMounted(async () => {
   try {
     sidebar.value = localStorage.getItem('mvf:playground:sidebar') !== 'false'
-    if (localStorage.getItem('mvf:theme') === 'dark') theme.value = 'dark'
   } catch { status.value = '浏览器已禁用本地存储' }
   try {
     if (shared) {
@@ -134,9 +146,23 @@ watch(source, files => {
 }, { flush: 'sync' })
 
 watch(theme, value => {
-  // * 消息框挂载到 body，需要在根节点同步主题。
   document.documentElement.classList.toggle('dark', value === 'dark')
-  try { localStorage.setItem('mvf:theme', value) } catch { ElMessage.warning('无法保存主题') }
+}, { immediate: true })
+
+function changeTheme(dark: boolean) {
+  theme.value = dark ? 'dark' : 'light'
+  try { localStorage.setItem(appearanceKey, theme.value) } catch { ElMessage.warning('无法保存主题') }
+}
+
+function syncTheme(event: StorageEvent | MediaQueryListEvent) {
+  if ('key' in event && event.key && event.key !== appearanceKey) return
+  theme.value = readTheme()
+}
+window.addEventListener('storage', syncTheme)
+systemTheme.addEventListener('change', syncTheme)
+onUnmounted(() => {
+  window.removeEventListener('storage', syncTheme)
+  systemTheme.removeEventListener('change', syncTheme)
 })
 
 async function reset() {
@@ -196,8 +222,19 @@ async function share() {
       </ElButton>
       <strong class="current">{{ catalog[id] }}</strong>
       <nav>
-        <ElSwitch :model-value="theme === 'dark'" aria-label="切换明暗主题" @change="theme = $event ? 'dark' : 'light'"
-          inline-prompt active-text="暗" inactive-text="亮" />
+        <ElSwitch :model-value="theme === 'dark'" aria-label="切换明暗主题" @change="changeTheme(!!$event)">
+          <template #inactive-action>
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+              <circle cx="12" cy="12" r="4" />
+              <path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.4 1.4m11.2 11.2L19 19M5 19l1.4-1.4M17.6 6.4L19 5" />
+            </svg>
+          </template>
+          <template #active-action>
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M20.5 14A9 9 0 0 1 10 3.5 9 9 0 1 0 20.5 14Z" />
+            </svg>
+          </template>
+        </ElSwitch>
         <ElButton :disabled="!ready" @click="reset">重置</ElButton>
         <ElButton type="primary" :disabled="!ready" @click="share">分享</ElButton>
       </nav>
@@ -224,7 +261,7 @@ async function share() {
           <ElLink type="primary" href="?example=basic">返回基础示例</ElLink>
         </section>
         <Repl v-else-if="ready" ref="repl" :store="store" :editor="CodeMirror" :theme="theme"
-          :preview-theme="!id.startsWith('learn-') && id !== 'approval'" :preview-options="previewOptions" :show-import-map="false" :show-ts-config="false"
+          :preview-theme="!id.startsWith('learn-')" :preview-options="previewOptions" :show-import-map="false" :show-ts-config="false"
           :show-compile-output="false" :show-ssr-output="false" :clear-console="false"
           :editor-options="{ autoSaveText: false, showErrorText: '显示错误' }"
           :split-pane-options="{ codeTogglerText: '编辑代码', outputTogglerText: '查看预览' }" />

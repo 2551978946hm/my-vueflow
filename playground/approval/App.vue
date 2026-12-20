@@ -123,7 +123,7 @@ async function editLabel(item: FlowNode | FlowEdge) {
         @node-dblclick="editLabel($event)"
         @edge-dblclick="editLabel($event)"
       >
-        <Background variant="dots" :gap="16" :size="1" color="#dcdfe6" />
+        <Background variant="dots" :gap="16" :size="1" />
         <MiniMap position="bottom-right" />
         <Controls position="bottom-left" />
         <Panel position="top" v-model:visible="panels.top">
