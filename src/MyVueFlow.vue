@@ -91,9 +91,15 @@ provide(flowKey, { nodes, nodeSize, selectedNodes, pan, zoom, visibleArea, busy,
     @lostpointercapture="endCanvasGesture"
   >
     <div class="mvf__viewport" :style="{ transform: `translate(${pan.x}px, ${pan.y}px) scale(${zoom})` }">
-      <svg class="mvf__edges" aria-label="节点连线">
+      <!-- * 独立 SVG 允许单条连线跨过节点层，选中时保留原来的事件目标和自定义组件实例。 -->
+      <svg
+        v-for="{ id, renderer, props: line } in lines" :key="id"
+        class="mvf__edges"
+        :class="{ 'mvf__edges--raised': line.selected }"
+        :aria-label="line.edge.label || '节点连线'"
+      >
         <g
-          v-for="{ id, renderer, props: line } in lines" :key="id" class="mvf__edge"
+          class="mvf__edge"
           :class="{ 'mvf__edge--selected': line.selected }"
           @pointerdown="selectEdge(line.edge, $event)"
           @click="emit('edge-click', line.edge, $event)"
@@ -102,6 +108,8 @@ provide(flowKey, { nodes, nodeSize, selectedNodes, pan, zoom, visibleArea, busy,
           <component v-if="renderer" :is="renderer" v-bind="line" />
           <BaseEdge v-else :path="line.path" />
         </g>
+      </svg>
+      <svg v-if="box || preview" class="mvf__edges" aria-hidden="true">
         <rect v-if="box" class="mvf__selection" v-bind="box" />
         <path v-if="preview" class="mvf__preview" :d="preview" />
       </svg>

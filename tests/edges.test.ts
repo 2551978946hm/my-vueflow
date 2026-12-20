@@ -93,3 +93,29 @@ test('BaseEdge keeps the hit path in sync without applying visible stroke styles
   const label = tree(root).find(el => el.tag === 'text')!
   assert.deepEqual([label.props.x, label.props.y, label.text], [20, 20, '通过'])
 })
+
+test('selection raises only the chosen edge and its label without replacing the event target', async t => {
+  browserMocks.ResizeObserver = class { observe() {} disconnect() {} }
+  const root = element('root')
+  const app = renderer.createApp(MyVueFlow, {
+    nodes: [{ id: 'a', x: 0, y: 0 }, { id: 'b', x: 300, y: 0 }],
+    edges: [{ source: 'a', target: 'b', label: '去程' }, { source: 'b', target: 'a' }],
+  })
+  app.mount(root)
+  t.after(() => { app.unmount(); delete browserMocks.ResizeObserver })
+  const groups = () => tree(root).filter(el => el.tag === 'g')
+  const [first, second] = groups()
+  const label = tree(root).find(el => el.text === '去程')!
+  const pointer = { button: 0, isPrimary: true }
+  first.props.onPointerdown(pointer)
+  await nextTick()
+  assert.equal(groups()[0], first)
+  assert.match(first.parent!.props.class!, /mvf__edges--raised/)
+  assert.match(label.props.class!, /mvf__edge-label--selected/)
+  assert.equal(second.parent!.props.class, 'mvf__edges')
+  second.props.onPointerdown(pointer)
+  await nextTick()
+  assert.equal(first.parent!.props.class, 'mvf__edges')
+  assert.equal(label.props.class, 'mvf__edge-label')
+  assert.match(second.parent!.props.class!, /mvf__edges--raised/)
+})
