@@ -10,8 +10,13 @@ export function useConnections(state: FlowState, { selectedEdges }: Selection, {
     draft, edges, emit, canConnect, canStart, canWrite, suppressClick, canvasPoint, canvas, check,
   } = state
 
-  watch(canConnect, enabled => {
-    if (!enabled) stopConnection(null)
+  function connectable(id: string) {
+    const node = state.byId.value.get(id)
+    return node && canConnect(node)
+  }
+
+  watch(() => draft.value && !connectable(draft.value.source), blocked => {
+    if (blocked) stopConnection(null)
   })
 
   function editEdge(edge: FlowEdge) {
@@ -26,7 +31,7 @@ export function useConnections(state: FlowState, { selectedEdges }: Selection, {
   })
 
   function startConnection(node: FlowNode, port: Port, event: PointerEvent) {
-    if (!canConnect.value || port.type !== 'source' || !canStart(event)) return
+    if (!canConnect(node) || port.type !== 'source' || !canStart(event)) return
     suppressClick.value = true
     draft.value = {
       source: node.id,
@@ -49,7 +54,7 @@ export function useConnections(state: FlowState, { selectedEdges }: Selection, {
     const hit = document.elementFromPoint(event.clientX, event.clientY)?.closest<HTMLElement>('[data-mvf-input]')
     if (!hit || hit.closest('[data-mvf-canvas]') !== canvas.value) return
     const { mvfInput: target, mvfHandle: targetHandle } = hit.dataset
-    if (!target) return
+    if (!target || !connectable(source) || !connectable(target)) return
     const edge: FlowEdge = { source, target }
     if (sourceHandle != null) edge.sourceHandle = sourceHandle
     if (targetHandle != null) edge.targetHandle = targetHandle

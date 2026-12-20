@@ -8,6 +8,7 @@ export const examples = {
   viewport: '视图控制',
   panels: '画布组件',
   selection: '选择与框选',
+  permissions: '节点交互权限',
   readonly: '只读模式',
   hooks: '前置钩子',
   methods: '编程式 API',

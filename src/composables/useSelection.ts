@@ -1,4 +1,4 @@
-import { computed, ref, watch } from 'vue'
+import { computed, ref, watch, watchEffect } from 'vue'
 import type { FlowEdge, Rect } from '../types.js'
 import type { FlowState } from './useFlowState.js'
 
@@ -12,22 +12,19 @@ function toggle<T>(set: Set<T>, item: T) {
 }
 
 export function useSelection(state: FlowState) {
-  const { nodes, edges, byId, props, emit, canvas, canStart, canWrite, placing, check } = state
+  const { nodes, edges, byId, props, emit, canvas, canStart, canWrite, canSelect, placing, check } = state
 
   const selectedNodes = ref(new Set<string>())
   const selectedEdges = ref(new Set<FlowEdge>())
 
-  const canDelete = computed(() =>
-    canWrite() && props.elementsSelectable && (selectedNodes.value.size > 0 || selectedEdges.value.size > 0)
-  )
+  const deletableIds = computed(() => [...selectedNodes.value].filter(id => byId.value.get(id)?.deletable !== false))
+  const canDelete = computed(() => canWrite() && (deletableIds.value.length > 0 || selectedEdges.value.size > 0))
 
-  watch(() => props.elementsSelectable, enabled => {
-    if (!enabled) clearSelection()
-  })
-
-  watch(byId, index => {
+  watchEffect(() => {
+    if (!props.elementsSelectable) selectedEdges.value.clear()
     for (const id of selectedNodes.value) {
-      if (!index.has(id)) selectedNodes.value.delete(id)
+      const node = byId.value.get(id)
+      if (!node || !canSelect(node)) selectedNodes.value.delete(id)
     }
   })
   watch(() => new Set(edges.value), current => {
@@ -45,11 +42,6 @@ export function useSelection(state: FlowState) {
     })
   })
 
-  function clearSelection() {
-    selectedNodes.value.clear()
-    selectedEdges.value.clear()
-  }
-
   function requestSelection(ids: Set<string>, links: Set<FlowEdge>, done: (allowed: boolean) => void = () => {}) {
     if (sameMembers(ids, selectedNodes.value) && sameMembers(links, selectedEdges.value)) return done(true)
     const selection = {
@@ -57,11 +49,11 @@ export function useSelection(state: FlowState) {
       edges: edges.value.filter(edge => links.has(edge)),
     }
     check('beforeSelect', selection, allowed => {
-      if (allowed && props.elementsSelectable) {
+      if (allowed) {
         selectedNodes.value = ids
         selectedEdges.value = links
       }
-      done(allowed && props.elementsSelectable)
+      done(allowed)
     })
   }
 
@@ -75,13 +67,16 @@ export function useSelection(state: FlowState) {
     const ids = new Set(additive ? selectedNodes.value : [])
     const links = new Set(additive ? selectedEdges.value : [])
     for (const node of nodes.value) {
+      if (!canSelect(node)) continue
       const size = state.nodeSize(node.id)
       if (node.x >= x && node.y >= y && node.x + size.width <= x + width && node.y + size.height <= y + height) {
         ids.add(node.id)
       }
     }
-    for (const edge of edges.value) {
-      if (ids.has(edge.source) && ids.has(edge.target)) links.add(edge)
+    if (props.elementsSelectable) {
+      for (const edge of edges.value) {
+        if (ids.has(edge.source) && ids.has(edge.target)) links.add(edge)
+      }
     }
     requestSelection(ids, links)
   }
@@ -97,11 +92,12 @@ export function useSelection(state: FlowState) {
 
   function deleteSelection() {
     if (!canDelete.value) return
-    return removeItems(new Set(selectedNodes.value), new Set(selectedEdges.value))
+    return removeItems(new Set(deletableIds.value), new Set(selectedEdges.value))
   }
 
   function removeItems(removed: Set<string>, selected: Set<FlowEdge>) {
     const deletedNodes = nodes.value.filter(node => removed.has(node.id))
+    if (deletedNodes.some(node => node.deletable === false)) return false
     const deletedEdges = edges.value.filter(edge =>
       selected.has(edge) || removed.has(edge.source) || removed.has(edge.target)
     )

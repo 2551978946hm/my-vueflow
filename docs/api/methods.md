@@ -35,7 +35,7 @@ async function createFlow() {
 | `getNodes()`、`getNode(id)` | 查询全部节点或单个节点 |
 | `addNode(node)` | 添加节点，要求唯一的非空字符串 ID 和有限数值坐标 x、y |
 | `updateNode(id, patch)` | 浅合并更新节点属性，保留原 ID |
-| `removeNode(id)` | 删除节点及所有关联连线 |
+| `removeNode(id)` | 删除节点及所有关联连线，节点设置 `deletable: false` 时返回 `false` |
 | `getEdges()`、`getEdge(key)` | 查询全部连线或单条连线 |
 | `addEdge(edge)` | 添加连线，检查端口、重复连接和自连接。可指定唯一的字符串 ID |
 | `updateEdge(key, patch)` | 浅合并更新标签、端点或端口。已有 ID 不可更改 |
