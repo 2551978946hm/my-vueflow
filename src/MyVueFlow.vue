@@ -37,7 +37,7 @@ function nodeStyle(node: FlowNode) {
 
 const state = useFlowState(props, nodes, edges, emit)
 const {
-  nodeSize, customRenderer, vMeasure, canvas, edgeLayer, byId, canWrite, placing, busy, canDrag, canConnect, suppressClick,
+  nodeSize, customRenderer, vMeasure, canvas, byId, canWrite, placing, busy, canDrag, canConnect, suppressClick,
   panStart, activePointer, pan, zoom, visibleArea, limits, viewApi,
 } = state
 const { fitView, resetView } = viewApi
@@ -89,7 +89,7 @@ provide(flowKey, { nodes, nodeSize, selectedNodes, pan, zoom, visibleArea, busy,
     @lostpointercapture="endCanvasGesture"
   >
     <div class="mvf__viewport" :style="{ transform: `translate(${pan.x}px, ${pan.y}px) scale(${zoom})` }">
-      <svg ref="edgeLayer" class="mvf__edges" aria-label="节点连线">
+      <svg class="mvf__edges" aria-label="节点连线">
         <g
           v-for="{ id, renderer, props: line } in lines" :key="id" class="mvf__edge"
           :class="{ 'mvf__edge--selected': line.selected }"

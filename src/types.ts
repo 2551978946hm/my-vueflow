@@ -164,6 +164,8 @@ export interface MyVueFlowInstance {
   addEdge(edge: FlowEdge): Promise<boolean>
   updateEdge(key: EdgeKey, patch: EdgePatch): Promise<boolean>
   removeEdge(key: EdgeKey): Promise<boolean>
+  screenToFlowPosition(point: Point): Point
+  flowToScreenPosition(point: Point): Point
   getViewport(): Viewport
   setViewport(viewport: Partial<Viewport>): boolean
   setCenter(x: number, y: number, zoom?: number): boolean

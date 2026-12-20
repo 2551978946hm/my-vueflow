@@ -11,7 +11,6 @@ export function useFlowState(props: Options, nodes: Ref<FlowNode[]>, edges: Ref<
   const byId = computed(() => new Map(nodes.value.map(node => [node.id, node])))
 
   const canvas = ref<HTMLElement | null>(null)
-  const edgeLayer = ref<SVGSVGElement | null>(null)
 
   // * A captured pointer can still produce a browser click after a drag.
   const suppressClick = ref(false)
@@ -38,11 +37,7 @@ export function useFlowState(props: Options, nodes: Ref<FlowNode[]>, edges: Ref<
   const { pan, zoom, visibleArea, translateTo, limits, viewApi } = useViewport(props, nodes, canvas, busy, dimensions)
 
   function canvasPoint(event: MouseEvent) {
-    const bounds = edgeLayer.value!.getBoundingClientRect()
-    return {
-      x: (event.clientX - bounds.left) / zoom.value,
-      y: (event.clientY - bounds.top) / zoom.value,
-    }
+    return viewApi.screenToFlowPosition({ x: event.clientX, y: event.clientY })
   }
 
   watch([() => pan.value.x, () => pan.value.y, zoom], ([x, y, zoom]) => {
@@ -50,7 +45,7 @@ export function useFlowState(props: Options, nodes: Ref<FlowNode[]>, edges: Ref<
   })
 
   return {
-    props, nodes, edges, byId, emit, ...dimensions, canvas, edgeLayer, canvasPoint,
+    props, nodes, edges, byId, emit, ...dimensions, canvas, canvasPoint,
     suppressClick, activePointer, panStart, marquee, draft, placing, canDrag, canConnect,
     check, pending, cancelPending, busy, canStart, canWrite,
     pan, zoom, visibleArea, translateTo, limits, viewApi,
