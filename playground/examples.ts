@@ -5,7 +5,7 @@ const sources = import.meta.glob<string>([
   '../docs/examples/demos/*/*.vue',
   '../docs/learn/generated/*/App.vue',
   '../docs/learn/generated/*/types.ts',
-  '../demo/*.vue',
+  './approval/*.vue',
 ], { query: '?raw', import: 'default' })
 
 export type Group = { title: string, items: Record<string, string> }
@@ -14,19 +14,19 @@ export type Group = { title: string, items: Record<string, string> }
 const generated = import.meta.glob<Group[]>('../docs/learn/generated/lessons.json', { eager: true, import: 'default' })
 export const chapters = Object.values(generated).flat()
 export const components: Group = { title: '组件示例', items: examples }
-export const cases: Group = { title: '实战案例', items: { approval: '审批流程 · 完整 Demo' } }
+export const cases: Group = { title: '实战案例', items: { approval: '审批流程' } }
 export const catalog = Object.fromEntries(
   [components, ...chapters, cases].flatMap(group => Object.entries(group.items)),
 )
 
 export async function loadExample(id: string): Promise<Files> {
-  const dir = id === 'approval' ? '../demo/'
+  const dir = id === 'approval' ? './approval/'
     : id.startsWith('learn-') ? `../docs/learn/generated/${id.slice(6)}/`
     : `../docs/examples/demos/${id}/`
   const files = Object.entries(sources).filter(([path]) => path.startsWith(dir))
   const entries = await Promise.all(files.map(async ([path, read]) => {
     const code = await read()
-    return [path.slice(dir.length), id === 'approval' ? code.replaceAll("from '../src'", "from 'my-vueflow'") : code] as const
+    return [path.slice(dir.length), code] as const
   }))
   const result: Files = Object.fromEntries(entries)
   if (!result['App.vue']) throw new Error('缺少 App.vue')

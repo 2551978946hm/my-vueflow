@@ -79,12 +79,12 @@ const edges = ref([{ source: 'a', target: 'b' }])
 
 设置 `type: 'start'` 或 `type: 'end'` 即可使用内置节点。省略 `label` 时分别显示「开始」和「结束」。类型只决定外观，应用可以自由添加、删除或连接这些节点。
 
-通过 `node-types` 注册自定义 Vue 组件，键名对应节点的 `type`。下面的示例可在 `demo/App.vue` 中运行。
+通过 `node-types` 注册自定义 Vue 组件，键名对应节点的 `type`。在「在线体验 → 实战案例 → 审批流程」中，将 `App.vue` 替换为以下代码。
 
 ```vue
 <script setup>
 import { ref } from 'vue'
-import { MyVueFlow } from '../src'
+import { MyVueFlow } from 'my-vueflow'
 import ReviewNode from './ReviewNode.vue'
 import TaskNode from './TaskNode.vue'
 
@@ -152,7 +152,7 @@ const edges = ref([])
 ```vue
 <script setup>
 import { ref } from 'vue'
-import { MyVueFlow } from '../src'
+import { MyVueFlow } from 'my-vueflow'
 
 const flow = ref(null)
 const nodes = ref([

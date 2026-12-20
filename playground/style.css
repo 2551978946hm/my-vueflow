@@ -35,7 +35,6 @@ header { padding: 12px 20px; border-bottom: 1px solid var(--line); gap: 24px; }
 .brand { text-decoration: none; font-size: 18px; letter-spacing: -.5px; color: var(--ink); }
 .brand span { color: var(--muted); font-size: 15px; letter-spacing: 0; }
 nav { margin-left: auto; }
-nav .el-link { margin-right: 10px; }
 .el-button + .el-button { margin-left: 0; }
 footer { flex-wrap: wrap; padding: 4px 16px; border-top: 1px solid var(--line); color: var(--muted); font-size: 13px; }
 footer [role="status"] { margin-right: auto; }
@@ -52,7 +51,7 @@ main.dark .vue-repl { --bg: #171a2a; --bg-soft: #111426; }
 .wide .split-pane > .left { display: none; }
 .wide .split-pane > .right { width: 100% !important; }
 @media (max-width: 850px) {
-  .brand span, nav .el-link { display: none; }
+  .brand span { display: none; }
 }
 @media (max-width: 720px) {
   header { flex-wrap: wrap; gap: 10px; padding: 10px 12px; }

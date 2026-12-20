@@ -7,7 +7,7 @@
 ```vue
 <script setup>
 import { ref } from 'vue'
-import { MyVueFlow } from '../src'
+import { MyVueFlow } from 'my-vueflow'
 
 const flow = ref(null)
 const nodes = ref([])

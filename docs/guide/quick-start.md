@@ -9,15 +9,11 @@ pnpm install
 pnpm dev
 ```
 
-打开终端显示的地址，默认是 `http://localhost:5175/`。拖动「审核」，观察连线是否跟随。双击节点可以打开 Demo 的改名弹窗。
+在本地 Playground 的目录中选择「实战案例 → 审批流程」。拖动「审核」，观察连线是否跟随。双击节点可以打开改名弹窗。
 
-## 运行一个独立示例
+## 运行基础示例
 
-执行 `pnpm run build` 构建本地包。仓库内可以通过包名 `my-vueflow` 引用它。在 `demo/main.ts` 引入一次 `import 'my-vueflow/style.css'`，然后把示例放入 `demo/`，将入口的 App 导入路径改为示例文件的相对路径。例如，直接引用下方示例时使用以下写法。
-
-```ts
-import App from '../docs/examples/demos/basic/App.vue'
-```
+点击下方示例的「在 Playground 中打开」，在 Playground 中修改 `App.vue` 并查看预览。
 
 <script setup>
 import DemoBlock from '../components/DemoBlock.vue'
@@ -34,7 +30,7 @@ import Basic from '../examples/demos/basic/App.vue'
 
 </DemoBlock>
 
-多文件示例要保留同目录下的组件。直接开发组件库时也可以和原 Demo 一样从 `../src` 导入，样式会随源码加载。构建产物在源码变化后需要重新构建。
+在自己的 Vue 项目中使用本地构建包时，在应用入口引入一次 `import 'my-vueflow/style.css'`。多文件示例要保留同目录下的组件。
 
 ## 运行文档站
 

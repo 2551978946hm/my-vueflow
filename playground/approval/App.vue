@@ -3,10 +3,10 @@ import ApprovalEdge from './ApprovalEdge.vue'
 import ReviewNode from './ReviewNode.vue'
 import TaskNode from './TaskNode.vue'
 import { nextTick, ref } from 'vue'
-import { MyVueFlow, Background, MiniMap, Controls, Panel } from '../src'
+import { MyVueFlow, Background, MiniMap, Controls, Panel } from 'my-vueflow'
 import { ElButton, ElCard, ElDescriptions, ElDescriptionsItem, ElMessageBox, ElSwitch, ElText } from 'element-plus'
 
-import type { FlowNode, FlowEdge, NodeDrag, NodePress, Point, FlowSelection, MyVueFlowInstance } from '../src'
+import type { FlowNode, FlowEdge, NodeDrag, NodePress, Point, FlowSelection, MyVueFlowInstance } from 'my-vueflow'
 
 const flow = ref<MyVueFlowInstance | null>(null)
 const edgeTypes = { approval: ApprovalEdge }

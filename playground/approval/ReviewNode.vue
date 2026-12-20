@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Handle, type NodeProps } from '../src'
+import { Handle, type NodeProps } from 'my-vueflow'
 
 defineProps<NodeProps<{ owner: string }>>()
 </script>

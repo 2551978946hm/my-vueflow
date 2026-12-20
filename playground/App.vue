@@ -11,7 +11,7 @@ import vueUrl from 'vue/dist/vue.runtime.esm-browser.js?url'
 import shimsUrl from 'es-module-shims?url'
 import elementUrl from 'element-plus/dist/index.full.min.mjs?url'
 import elementCss from 'element-plus/dist/index.css?url'
-import demoCss from '../demo/style.css?url'
+import approvalCss from './approval/style.css?url'
 import flowUrl from '../dist/my-vueflow.js?url'
 import flowCss from '../dist/style.css?url'
 import ExampleMenu from './ExampleMenu.vue'
@@ -59,7 +59,7 @@ const store = useStore({
   resourceLinks: ref({ esModuleShims: shimsUrl }),
 })
 
-const styles = id === 'approval' ? [flowCss, elementCss, demoCss] : id.startsWith('learn-') ? [] : [flowCss]
+const styles = id === 'approval' ? [flowCss, elementCss, approvalCss] : id.startsWith('learn-') ? [] : [flowCss]
 const previewOptions = {
   headHTML: styles.map(url => `<link rel="stylesheet" href="${url}">`).join('') + `
     <style>
@@ -196,7 +196,6 @@ async function share() {
       </ElButton>
       <strong class="current">{{ catalog[id] }}</strong>
       <nav>
-        <ElLink href="../demo/index.html" target="_blank">完整 Demo ↗</ElLink>
         <ElSwitch :model-value="theme === 'dark'" aria-label="切换明暗主题" @change="theme = $event ? 'dark' : 'light'"
           inline-prompt active-text="暗" inactive-text="亮" />
         <ElButton :disabled="!ready" @click="reset">重置</ElButton>
