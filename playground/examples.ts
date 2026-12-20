@@ -8,12 +8,16 @@ const sources = import.meta.glob<string>([
   '../demo/*.vue',
 ], { query: '?raw', import: 'default' })
 
-export const catalog: Record<string, string> = { ...examples, approval: '审批流程 · 完整 Demo' }
-export const lessons: Record<string, string> = {}
-for (const path of Object.keys(sources).sort((a, b) => a.localeCompare(b, 'en', { numeric: true }))) {
-  const id = path.match(/generated\/(\d+)-(\d+)\/App.vue$/)
-  if (id) lessons[`learn-${id[1]}-${id[2]}`] = `手写教程 · ${Number(id[1])}.${id[2]}`
-}
+export type Group = { title: string, items: Record<string, string> }
+
+// * 类型检查可能先于教程生成，使用 glob 允许此时目录为空。
+const generated = import.meta.glob<Group[]>('../docs/learn/generated/lessons.json', { eager: true, import: 'default' })
+export const chapters = Object.values(generated).flat()
+export const components: Group = { title: '组件示例', items: examples }
+export const cases: Group = { title: '实战案例', items: { approval: '审批流程 · 完整 Demo' } }
+export const catalog = Object.fromEntries(
+  [components, ...chapters, cases].flatMap(group => Object.entries(group.items)),
+)
 
 export async function loadExample(id: string): Promise<Files> {
   const dir = id === 'approval' ? '../demo/'

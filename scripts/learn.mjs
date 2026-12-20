@@ -9,9 +9,13 @@ const projectFiles = ['types.ts', 'App.vue', 'index.html', 'main.ts', 'package.j
 const chapters = readdirSync(root).filter(name => /^\d\d\.md$/.test(name)).sort()
 rmSync(output, { recursive: true, force: true })
 let count = 0
+const lessons = []
 for (const name of chapters) {
   const markdown = readFileSync(root + '/' + name, 'utf8')
   const chapter = name.slice(0, 2)
+  const title = markdown.match(/^# (.+)$/m)?.[1]
+  const sections = markdown.match(/^## \d+\.\d+.+$/gm) ?? []
+  const items = {}
   const project = new Map(projectFiles.map(file => [file, readFileSync('learn/' + chapter + '/' + file, 'utf8')]))
   for (const [file, code] of project) {
     if (file !== 'types.ts' && file !== 'App.vue') files.set(file, code)
@@ -43,6 +47,8 @@ for (const name of chapters) {
       // * 只修改类型的步骤沿用上一节画面，无需重复展示。
       if (!files.has('App.vue') || patchesForStep.every(patch => patch.newFileName === 'types.ts')) continue
     }
+    if (!title || !sections[index]) throw Error(id + ' 缺少教程标题')
+    items['learn-' + id] = sections[index].slice(3).replace(/\s+/, ' ')
     examples++
     const dir = output + '/' + id
     mkdirSync(dir, { recursive: true })
@@ -63,7 +69,9 @@ for (const name of chapters) {
     ].join('\n'))
   }
   if (!examples || previews.length !== examples) throw Error(name + ' 的示例数量不一致')
+  lessons.push({ title, items })
   count += examples
 }
 if (!chapters.length) throw Error('缺少教程章节')
+writeFileSync(output + '/lessons.json', JSON.stringify(lessons))
 console.log('已生成 ' + count + ' 个分步示例')

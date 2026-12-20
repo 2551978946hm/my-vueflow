@@ -1,8 +1,8 @@
 <script setup lang="ts">
-import { computed, h, onMounted, ref, watch } from 'vue'
+import { computed, h, onMounted, onUnmounted, ref, watch } from 'vue'
 import {
   ElButton, ElCollapse, ElCollapseItem, ElInput, ElLink, ElMessage, ElMessageBox,
-  ElOption, ElOptionGroup, ElSelect, ElSwitch, type CollapseModelValue,
+  ElDrawer, ElSwitch, type CollapseModelValue,
 } from 'element-plus'
 import { File, Repl, useStore } from '@vue/repl'
 import PreviewConsole from './Console.vue'
@@ -14,11 +14,12 @@ import elementCss from 'element-plus/dist/index.css?url'
 import demoCss from '../demo/style.css?url'
 import flowUrl from '../dist/my-vueflow.js?url'
 import flowCss from '../dist/style.css?url'
-import { catalog, lessons, loadExample } from './examples'
+import ExampleMenu from './ExampleMenu.vue'
+import { catalog, loadExample } from './examples'
 import { parseFiles, readHash, shareHash, type Files } from './share'
 
 const requested = new URLSearchParams(location.search).get('example') || 'basic'
-const id = Object.hasOwn(catalog, requested) || Object.hasOwn(lessons, requested) ? requested : 'basic'
+const id = Object.hasOwn(catalog, requested) ? requested : 'basic'
 const draftKey = 'mvf:playground:' + id
 const shared = location.hash.startsWith('#code=')
 const review = ref<Files>()
@@ -27,6 +28,29 @@ const ready = ref(false)
 const failed = ref(false)
 const status = ref('')
 const wide = ref(false)
+const viewport = matchMedia('(max-width: 1023px)')
+const compact = ref(viewport.matches)
+const drawer = ref(false)
+const sidebar = ref(true)
+function toggleMenu() {
+  if (compact.value) {
+    drawer.value = true
+    return
+  }
+  sidebar.value = !sidebar.value
+  try {
+    localStorage.setItem('mvf:playground:sidebar', String(sidebar.value))
+  } catch { ElMessage.warning('无法保存侧栏状态') }
+}
+
+function resize() {
+  compact.value = viewport.matches
+  drawer.value = false
+  wide.value = false
+}
+viewport.addEventListener('change', resize)
+onUnmounted(() => viewport.removeEventListener('change', resize))
+
 const repl = ref<InstanceType<typeof Repl>>()
 const theme = ref<'dark' | 'light'>('light')
 let original = ''
@@ -64,6 +88,7 @@ function start(files: Files) {
 
 onMounted(async () => {
   try {
+    sidebar.value = localStorage.getItem('mvf:playground:sidebar') !== 'false'
     if (localStorage.getItem('mvf:theme') === 'dark') theme.value = 'dark'
   } catch { status.value = '浏览器已禁用本地存储' }
   try {
@@ -109,7 +134,7 @@ watch(source, files => {
 }, { flush: 'sync' })
 
 watch(theme, value => {
-  // * 下拉菜单和消息框挂载到 body，需要在根节点同步主题。
+  // * 消息框挂载到 body，需要在根节点同步主题。
   document.documentElement.classList.toggle('dark', value === 'dark')
   try { localStorage.setItem('mvf:theme', value) } catch { ElMessage.warning('无法保存主题') }
 })
@@ -160,15 +185,16 @@ async function share() {
         <img src="../docs/public/flow.svg" width="30" height="30" alt="">
         <strong>my-vueflow</strong><span>Playground</span>
       </a>
-      <ElSelect :model-value="id" aria-label="选择示例" placeholder="搜索示例或教程" filterable
-        default-first-option no-match-text="未找到匹配的示例" @change="openExample">
-        <ElOptionGroup label="组件示例">
-          <ElOption v-for="(label, key) in catalog" :key="key" :label="label" :value="key" />
-        </ElOptionGroup>
-        <ElOptionGroup label="手写教程">
-          <ElOption v-for="(label, key) in lessons" :key="key" :label="label" :value="key" />
-        </ElOptionGroup>
-      </ElSelect>
+      <ElButton text class="menu-toggle" aria-label="切换示例目录"
+        :aria-expanded="compact ? drawer : sidebar && !wide"
+        @click="toggleMenu" :disabled="wide && !compact">
+        <svg width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6">
+          <rect x="2" y="3" width="16" height="14" rx="2" />
+          <path d="M8 3v14" />
+        </svg>
+        <span>目录</span>
+      </ElButton>
+      <strong class="current">{{ catalog[id] }}</strong>
       <nav>
         <ElLink href="../demo/index.html" target="_blank">完整 Demo ↗</ElLink>
         <ElSwitch :model-value="theme === 'dark'" aria-label="切换明暗主题" @change="theme = $event ? 'dark' : 'light'"
@@ -177,27 +203,35 @@ async function share() {
         <ElButton type="primary" :disabled="!ready" @click="share">分享</ElButton>
       </nav>
     </header>
-    <section v-if="failed" class="message">
-      <p>{{ shared ? '分享链接无效或内容过大。' : '示例加载失败，请刷新重试。' }}</p>
-      <ElLink type="primary" href="?example=basic">打开基础示例</ElLink>
-    </section>
-    <section v-else-if="review" class="message">
-      <h2>检查分享的代码</h2>
-      <p>预览可以访问本站数据和网络。请检查所有文件，仅运行可信代码。</p>
-      <ElCollapse v-model="expanded">
-        <ElCollapseItem v-for="(code, name) in review" :key="name" :title="name" :name="name">
-          <pre>{{ code }}</pre>
-        </ElCollapseItem>
-      </ElCollapse>
-      <ElButton type="primary" @click="start(review)">信任并运行</ElButton>
-      <ElLink type="primary" href="?example=basic">返回基础示例</ElLink>
-    </section>
-    <Repl v-else-if="ready" ref="repl" :store="store" :editor="CodeMirror" :theme="theme"
-      :preview-theme="!id.startsWith('learn-') && id !== 'approval'" :preview-options="previewOptions" :show-import-map="false" :show-ts-config="false"
-      :show-compile-output="false" :show-ssr-output="false" :clear-console="false"
-      :editor-options="{ autoSaveText: false, showErrorText: '显示错误' }"
-      :split-pane-options="{ codeTogglerText: '编辑代码', outputTogglerText: '查看预览' }" />
-    <section v-else class="message">正在加载示例…</section>
+    <div class="workspace">
+      <ElDrawer v-if="compact" v-model="drawer" title="示例目录" direction="ltr" size="min(310px, 88vw)">
+        <ExampleMenu :current="id" />
+      </ElDrawer>
+      <ExampleMenu v-else-if="sidebar && !wide" :current="id" />
+      <div class="workbench">
+        <section v-if="failed" class="message">
+          <p>{{ shared ? '分享链接无效或内容过大。' : '示例加载失败，请刷新重试。' }}</p>
+          <ElLink type="primary" href="?example=basic">打开基础示例</ElLink>
+        </section>
+        <section v-else-if="review" class="message">
+          <h2>检查分享的代码</h2>
+          <p>预览可以访问本站数据和网络。请检查所有文件，仅运行可信代码。</p>
+          <ElCollapse v-model="expanded">
+            <ElCollapseItem v-for="(code, name) in review" :key="name" :title="name" :name="name">
+              <pre>{{ code }}</pre>
+            </ElCollapseItem>
+          </ElCollapse>
+          <ElButton type="primary" @click="start(review)">信任并运行</ElButton>
+          <ElLink type="primary" href="?example=basic">返回基础示例</ElLink>
+        </section>
+        <Repl v-else-if="ready" ref="repl" :store="store" :editor="CodeMirror" :theme="theme"
+          :preview-theme="!id.startsWith('learn-') && id !== 'approval'" :preview-options="previewOptions" :show-import-map="false" :show-ts-config="false"
+          :show-compile-output="false" :show-ssr-output="false" :clear-console="false"
+          :editor-options="{ autoSaveText: false, showErrorText: '显示错误' }"
+          :split-pane-options="{ codeTogglerText: '编辑代码', outputTogglerText: '查看预览' }" />
+        <section v-else class="message">正在加载示例…</section>
+      </div>
+    </div>
     <footer v-if="ready">
       <span role="status">{{ status || '修改源码即可实时预览' }}</span>
       <PreviewConsole />
