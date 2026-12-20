@@ -91,6 +91,7 @@ onMounted(() => list.value?.querySelector('[aria-current]')?.scrollIntoView({ bl
 aside { display: flex; flex-direction: column; height: 100%; min-height: 0; background: var(--soft); }
 .el-input { margin: 14px 12px 10px; width: auto; }
 .directory { overflow: auto; padding: 0 10px 16px; scrollbar-width: thin; }
+section { display: flex; flex-direction: column; gap: 4px; }
 section + section { border-top: 1px solid var(--line); margin-top: 8px; padding-top: 8px; }
 button, a {
   display: block; box-sizing: border-box; width: 100%; background: none; border: 0;
