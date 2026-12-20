@@ -5,6 +5,7 @@
 }
 .mvf__edge, .mvf__preview { @apply stroke-current stroke-2; }
 .mvf__edge-path, .mvf__preview { @apply fill-none; }
+.mvf__edges--raised, .mvf__edge-label--selected { @apply z-1; }
 .mvf__edge--selected { @apply stroke-[2.5]; }
 .mvf__edge {
   fill: none;
