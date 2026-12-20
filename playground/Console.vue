@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { onMounted, onUnmounted, ref } from 'vue'
+import { ElButton } from 'element-plus'
 
 const open = ref(false)
 const logs = ref<string[]>([])
@@ -27,9 +28,9 @@ onUnmounted(() => window.removeEventListener('message', receive))
 </script>
 
 <template>
-  <button :aria-expanded="open" @click="open = !open">控制台 {{ logs.length || '' }} {{ open ? '⌄' : '⌃' }}</button>
+  <ElButton text :aria-expanded="open" @click="open = !open">控制台 {{ logs.length || '' }} {{ open ? '⌄' : '⌃' }}</ElButton>
   <section v-if="open" class="logs">
-    <button @click="logs = []">清空</button>
+    <ElButton text @click="logs = []">清空</ElButton>
     <pre>{{ logs.join('\n') || '暂无输出' }}</pre>
   </section>
 </template>

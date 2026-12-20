@@ -1,3 +1,10 @@
+html, html.dark {
+  --el-color-primary: #6054e9;
+  --el-color-primary-light-3: #8279f1;
+  --el-color-primary-dark-2: #4a40c8;
+  --el-border-radius-base: 8px;
+}
+html.dark { --el-color-primary: #9289ff; }
 body { margin: 0; font: 14px system-ui, sans-serif; }
 main {
   --ink: #161a32;
@@ -22,30 +29,18 @@ main.dark {
 }
 header, nav, footer, .brand { display: flex; align-items: center; gap: 10px; }
 header { padding: 12px 20px; border-bottom: 1px solid var(--line); gap: 24px; }
-.brand { font-size: 18px; letter-spacing: -.5px; color: var(--ink); }
+.brand { text-decoration: none; font-size: 18px; letter-spacing: -.5px; color: var(--ink); }
 .brand span { color: var(--muted); font-size: 15px; letter-spacing: 0; }
 nav { margin-left: auto; }
-nav a { margin-right: 10px; }
-a { color: var(--accent); text-decoration: none; }
-a:hover { text-decoration: underline; }
-button, select { font: inherit; color: inherit; cursor: pointer; }
-header button, footer button, select, .message button {
-  padding: 7px 12px;
-  border: 1px solid transparent;
-  border-radius: 8px;
-  background: none;
-}
-select { background: var(--soft); border-color: var(--line); font-weight: 500; }
-header button:hover, footer button:hover { background: var(--soft); color: var(--accent); }
-nav button:first-of-type { font-size: 20px; line-height: 20px; }
-button.share { background: #5d50ed; color: white; padding-inline: 18px; }
-button.share:hover { background: #4839d2; }
-button:disabled { cursor: default; opacity: .5; }
+nav .el-link { margin-right: 10px; }
+header .el-select { width: 206px; }
+.el-button + .el-button { margin-left: 0; }
 footer { flex-wrap: wrap; padding: 4px 16px; border-top: 1px solid var(--line); color: var(--muted); font-size: 13px; }
-footer span { margin-right: auto; }
+footer [role="status"] { margin-right: auto; }
 .message { overflow: auto; padding: 24px 6%; }
 .message pre { background: var(--soft); padding: 16px; overflow: auto; }
-.message button { margin-right: 20px; }
+.message .el-collapse { margin-bottom: 18px; }
+.message .el-button { margin-right: 20px; }
 main .vue-repl {
   --color-branding: var(--accent);
   --border: var(--line);
@@ -55,16 +50,16 @@ main.dark .vue-repl { --bg: #171a2a; --bg-soft: #111426; }
 .wide .split-pane > .left { display: none; }
 .wide .split-pane > .right { width: 100% !important; }
 @media (max-width: 850px) {
-  .brand span, nav a { display: none; }
+  .brand span, nav .el-link { display: none; }
 }
 @media (max-width: 720px) {
   header { flex-wrap: wrap; gap: 10px; padding: 10px 12px; }
-  select { order: 3; width: 100%; }
-  .expand { display: none; }
-  nav { gap: 2px; }
-  header button, button.share { padding-inline: 8px; }
+  header .el-select { order: 3; width: 100%; }
+  footer .expand { display: none; }
+  nav { gap: 6px; }
+  nav .el-button { padding-inline: 8px; }
   footer { padding-inline: 8px; gap: 0; font-size: 12px; }
-  footer button { padding-inline: 5px; }
-  footer span { flex: 1; }
+  footer .el-button { padding-inline: 5px; font-size: 12px; }
+  footer [role="status"] { flex: 1; }
   .wide .split-pane > .left { display: block; }
 }
