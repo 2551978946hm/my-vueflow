@@ -25,6 +25,7 @@
 | [`edgeTypes`](./base-edge.md) | `Record<string, Component>` | 未设置，使用内置渲染 |
 | `nodeBounds` | `NodeBounds`（即 `Rect`） | 未设置，无限制 |
 | `autoPanOnNodeDrag` | boolean | true |
+| [`connectionRadius`](./handle.md#端口吸附) | number | 20 个画布单位，设为 0 仅响应直接命中 |
 | `placingNode`、`fitView`、`readOnly` | boolean | false |
 | `nodesDraggable`、`nodesConnectable`、`elementsSelectable` | boolean | true |
 | `minZoom`、`maxZoom` | number | 0.5、2 |

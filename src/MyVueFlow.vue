@@ -56,7 +56,7 @@ const {
 const layout = useEdgeLayout(state, selectedEdges)
 const { registry, ports, edgeKey, lines, labeledLines } = layout
 const {
-  preview, editEdge, replaceEdge, saveConnection,
+  preview, connectionState, editEdge, replaceEdge, saveConnection,
   startConnection, moveConnection, finishConnection, cancelConnection,
 } = useConnections(state, selection, layout)
 
@@ -149,7 +149,7 @@ provide(flowKey, { nodes, nodeSize, selectedNodes, pan, zoom, visibleArea, busy,
           v-for="port in ports.get(node.id)"
           :key="JSON.stringify([port.type, port.id])"
           class="mvf__handle"
-          :class="`mvf__handle--${port.type}`"
+          :class="[`mvf__handle--${port.type}`, connectionState(node.id, port)]"
           :style="{ left: port.x + 'px', top: port.y + 'px' }"
           :data-mvf-input="port.type === 'target' ? node.id : undefined"
           :data-mvf-handle="port.id"
