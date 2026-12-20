@@ -11,16 +11,16 @@ export function parseFiles(json: string): Files {
   return files
 }
 
-export async function shareHash(files: Files) {
+export async function shareCode(files: Files) {
   const blob = new Blob([JSON.stringify(files)])
   if (blob.size > maxBytes) throw new Error('源码过大')
   const body = blob.stream().pipeThrough(new CompressionStream('gzip'))
   const bytes = new Uint8Array(await new Response(body).arrayBuffer())
-  return '#code=' + btoa(Array.from(bytes, byte => String.fromCharCode(byte)).join(''))
+  return btoa(Array.from(bytes, byte => String.fromCharCode(byte)).join(''))
 }
 
-export async function readHash(hash: string) {
-  const bytes = Uint8Array.from(atob(hash.slice('#code='.length)), char => char.charCodeAt(0))
+export async function readCode(code: string) {
+  const bytes = Uint8Array.from(atob(code), char => char.charCodeAt(0))
   const reader = new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip')).getReader()
   const chunks: Uint8Array<ArrayBuffer>[] = []
   let size = 0

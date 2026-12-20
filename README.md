@@ -83,4 +83,6 @@ const edges = ref<FlowEdge[]>([
 
 组件示例复用 `docs/examples/demos/`，名称来自 `docs/examples/catalog.ts`。手写教程通过 `pnpm run docs:steps` 生成各步的 `App.vue` 和 `types.ts`。审批流程的源码和样式位于 `playground/approval/`。
 
+Playground 使用 Vue Router 的 Hash 路由。切换示例时保留目录和搜索内容，浏览器前进、后退可以返回访问过的示例。复制地址栏中的链接可定位到示例，例如 `#/examples/basic`、`#/learn/01/2` 和 `#/cases/approval`。要同时分享修改后的代码，请点击「分享」。
+
 编辑会按示例保存在当前浏览器。分享链接包含压缩后的源码，请勿放入密钥等敏感信息。打开分享链接时请先检查代码，确认可信后再运行。分享副本不会覆盖本地草稿。

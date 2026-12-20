@@ -1,40 +1,30 @@
 <script setup lang="ts">
-import { computed, h, onMounted, onUnmounted, ref, watch } from 'vue'
-import {
-  ElButton, ElCollapse, ElCollapseItem, ElInput, ElLink, ElMessage, ElMessageBox,
-  ElDrawer, ElSwitch, type CollapseModelValue,
-} from 'element-plus'
-import { File, Repl, useStore } from '@vue/repl'
+import { computed, onUnmounted, ref, watch } from 'vue'
+import { RouterView, useRoute } from 'vue-router'
+import { ElButton, ElDrawer, ElMessage, ElSwitch } from 'element-plus'
 import PreviewConsole from './Console.vue'
-import CodeMirror from '@vue/repl/codemirror-editor'
-import vueUrl from 'vue/dist/vue.runtime.esm-browser.js?url'
-import shimsUrl from 'es-module-shims?url'
-import elementUrl from 'element-plus/dist/index.full.min.mjs?url'
-import elementCss from 'element-plus/dist/index.css?url'
-import siteCss from '../theme/site.css?inline'
-import controlsCss from './controls.css?inline'
-import elementDarkCss from 'element-plus/theme-chalk/dark/css-vars.css?url'
-import approvalCss from './approval/style.css?url'
-import flowUrl from '../dist/my-vueflow.js?url'
-import flowCss from '../dist/style.css?url'
 import ExampleMenu from './ExampleMenu.vue'
-import { catalog, loadExample } from './examples'
-import { parseFiles, readHash, shareHash, type Files } from './share'
+import type Workbench from './Workbench.vue'
+import { catalog } from './examples'
 
-const requested = new URLSearchParams(location.search).get('example') || 'basic'
-const id = Object.hasOwn(catalog, requested) ? requested : 'basic'
-const draftKey = 'mvf:playground:' + id
-const shared = location.hash.startsWith('#code=')
-const review = ref<Files>()
-const expanded = ref<CollapseModelValue>([])
-const ready = ref(false)
-const failed = ref(false)
-const status = ref('')
+const route = useRoute()
+const id = computed(() => String(route.name))
+const workbench = ref<InstanceType<typeof Workbench>>()
+const revision = ref(0)
 const wide = ref(false)
 const viewport = matchMedia('(max-width: 1023px)')
 const compact = ref(viewport.matches)
 const drawer = ref(false)
 const sidebar = ref(true)
+try {
+  sidebar.value = localStorage.getItem('mvf:playground:sidebar') !== 'false'
+} catch { /* ! 禁用存储时保留默认侧栏。 */ }
+
+watch(() => route.fullPath, () => {
+  drawer.value = false
+  wide.value = false
+})
+
 function toggleMenu() {
   if (compact.value) {
     drawer.value = true
@@ -54,7 +44,6 @@ function resize() {
 viewport.addEventListener('change', resize)
 onUnmounted(() => viewport.removeEventListener('change', resize))
 
-const repl = ref<InstanceType<typeof Repl>>()
 // * 与官网共用 VitePress 的外观偏好，未指定时跟随系统。
 const appearanceKey = 'vitepress-theme-appearance'
 const systemTheme = matchMedia('(prefers-color-scheme: dark)')
@@ -66,85 +55,6 @@ function readTheme(): 'dark' | 'light' {
   return systemTheme.matches ? 'dark' : 'light'
 }
 const theme = ref(readTheme())
-let original = ''
-const store = useStore({
-  builtinImportMap: ref({ imports: { vue: vueUrl, 'my-vueflow': flowUrl, 'element-plus': elementUrl } }),
-  resourceLinks: ref({ esModuleShims: shimsUrl }),
-})
-
-const styles = id === 'approval' ? [flowCss, elementCss, elementDarkCss, approvalCss] : id.startsWith('learn-') ? [] : [flowCss]
-const previewOptions = {
-  headHTML: styles.map(url => `<link rel="stylesheet" href="${url}">`).join('') + `
-    <style>
-      ${siteCss}
-      ${id === 'approval' ? controlsCss : ''}
-      body { margin: 0; font: 14px/1.6 var(--site-font); color: var(--vp-c-text-1); background: var(--vp-c-bg); }
-      #app > :is(label, button, output) { display: inline-flex; align-items: center; gap: 4px; margin: 10px 0 10px 10px; }
-      #app > .mvf { height: calc(100dvh - 72px); min-height: 320px; border-radius: 0; }
-      #app > .mvf:only-child { height: 100dvh; border: 0; }
-      input { accent-color: var(--vp-c-brand-1); }
-    </style>`,
-}
-
-function openExample(example: string) {
-  location.assign('?example=' + encodeURIComponent(example))
-}
-
-function start(files: Files) {
-  for (const [name, code] of Object.entries(files)) {
-    const path = 'src/' + name
-    store.files[path] = new File(path, code)
-  }
-  review.value = undefined
-  ready.value = true
-}
-
-onMounted(async () => {
-  try {
-    sidebar.value = localStorage.getItem('mvf:playground:sidebar') !== 'false'
-  } catch { status.value = '浏览器已禁用本地存储' }
-  try {
-    if (shared) {
-      // ! 预览会运行任意代码，分享链接须经读者检查后才能启动。
-      review.value = await readHash(location.hash)
-      expanded.value = Object.keys(review.value)
-      status.value = '分享副本 · 不覆盖本地草稿'
-      return
-    }
-    let files = await loadExample(id)
-    original = JSON.stringify(files)
-    try {
-      const draft = localStorage.getItem(draftKey)
-      if (draft) {
-        files = parseFiles(draft)
-        status.value = '已恢复本地草稿'
-      }
-    } catch { status.value = '无法读取本地草稿' }
-    start(files)
-  } catch { failed.value = true }
-})
-
-const source = computed(() => {
-  const files = store.getFiles()
-  delete files['import-map.json']
-  delete files['tsconfig.json']
-  return files
-})
-
-watch(source, files => {
-  if (!ready.value || shared) return
-  try {
-    const json = JSON.stringify(files)
-    if (json === original) {
-      localStorage.removeItem(draftKey)
-      status.value = ''
-    } else {
-      localStorage.setItem(draftKey, json)
-      status.value = '已保存到本机'
-    }
-  } catch { status.value = '本地保存失败' }
-}, { flush: 'sync' })
-
 watch(theme, value => {
   document.documentElement.classList.toggle('dark', value === 'dark')
 }, { immediate: true })
@@ -165,43 +75,6 @@ onUnmounted(() => {
   systemTheme.removeEventListener('change', syncTheme)
 })
 
-async function reset() {
-  try {
-    await ElMessageBox.confirm(
-      shared ? '离开分享副本并打开本地示例？' : '清除当前示例的编辑并恢复初始代码？',
-      shared ? '离开分享副本' : '重置示例',
-      { confirmButtonText: shared ? '离开' : '确认重置', cancelButtonText: '取消', type: 'warning' },
-    )
-  } catch { return }
-  if (shared) return openExample(id)
-  try {
-    localStorage.removeItem(draftKey)
-  } catch {
-    ElMessage.error('无法清除本地草稿')
-    return
-  }
-  location.reload()
-}
-
-async function share() {
-  const url = new URL(location.href)
-  try {
-    url.hash = await shareHash(source.value)
-  } catch {
-    ElMessage.error('无法生成分享链接，请检查源码大小或浏览器支持')
-    return
-  }
-  try {
-    await navigator.clipboard.writeText(url.href)
-    ElMessage.success('分享链接已复制')
-  } catch {
-    const link = h(ElInput, {
-      modelValue: url.href, readonly: true, ariaLabel: '分享链接',
-      onFocus: (event: FocusEvent) => (event.target as HTMLInputElement).select(),
-    })
-    await ElMessageBox.alert(link, '请手动复制分享链接', { confirmButtonText: '关闭' }).catch(() => {})
-  }
-}
 </script>
 
 <template>
@@ -235,43 +108,25 @@ async function share() {
             </svg>
           </template>
         </ElSwitch>
-        <ElButton :disabled="!ready" @click="reset">重置</ElButton>
-        <ElButton type="primary" :disabled="!ready" @click="share">分享</ElButton>
+        <ElButton :disabled="!workbench?.ready" @click="workbench?.reset()">重置</ElButton>
+        <ElButton type="primary" :disabled="!workbench?.ready" @click="workbench?.share()">分享</ElButton>
       </nav>
     </header>
     <div class="workspace">
       <ElDrawer v-if="compact" v-model="drawer" title="示例目录" direction="ltr" size="min(310px, 88vw)">
-        <ExampleMenu :current="id" />
+        <ExampleMenu :current="id" @select="drawer = false" />
       </ElDrawer>
-      <ExampleMenu v-else-if="sidebar && !wide" :current="id" />
-      <div class="workbench">
-        <section v-if="failed" class="message">
-          <p>{{ shared ? '分享链接无效或内容过大。' : '示例加载失败，请刷新重试。' }}</p>
-          <ElLink type="primary" href="?example=basic">打开基础示例</ElLink>
-        </section>
-        <section v-else-if="review" class="message">
-          <h2>检查分享的代码</h2>
-          <p>预览可以访问本站数据和网络。请检查所有文件，仅运行可信代码。</p>
-          <ElCollapse v-model="expanded">
-            <ElCollapseItem v-for="(code, name) in review" :key="name" :title="name" :name="name">
-              <pre>{{ code }}</pre>
-            </ElCollapseItem>
-          </ElCollapse>
-          <ElButton type="primary" @click="start(review)">信任并运行</ElButton>
-          <ElLink type="primary" href="?example=basic">返回基础示例</ElLink>
-        </section>
-        <Repl v-else-if="ready" ref="repl" :store="store" :editor="CodeMirror" :theme="theme"
-          :preview-theme="!id.startsWith('learn-')" :preview-options="previewOptions" :show-import-map="false" :show-ts-config="false"
-          :show-compile-output="false" :show-ssr-output="false" :clear-console="false"
-          :editor-options="{ autoSaveText: false, showErrorText: '显示错误' }"
-          :split-pane-options="{ codeTogglerText: '编辑代码', outputTogglerText: '查看预览' }" />
-        <section v-else class="message">正在加载示例…</section>
-      </div>
+      <ExampleMenu v-else v-show="sidebar && !wide" :current="id" />
+      <RouterView v-slot="{ Component }">
+        <!-- * 每次导航使用独立的编辑器和草稿，保留外层目录与工具栏。 -->
+        <component :is="Component" :key="route.fullPath + ':' + revision" ref="workbench"
+          :theme="theme" @reset="revision++" />
+      </RouterView>
     </div>
-    <footer v-if="ready">
-      <span role="status">{{ status || '修改源码即可实时预览' }}</span>
+    <footer v-if="workbench?.ready">
+      <span role="status">{{ workbench.status || '修改源码即可实时预览' }}</span>
       <PreviewConsole />
-      <ElButton text @click="repl?.reload()">↻ 刷新预览</ElButton>
+      <ElButton text @click="workbench.reload()">↻ 刷新预览</ElButton>
       <ElButton text class="expand" :aria-pressed="wide" @click="wide = !wide">{{ wide ? '返回编辑' : '全屏预览' }}</ElButton>
     </footer>
   </main>

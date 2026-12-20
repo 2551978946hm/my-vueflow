@@ -46,6 +46,7 @@ footer [role="status"] { margin-right: auto; }
 .message pre { background: var(--soft); padding: 16px; overflow: auto; }
 .message .el-collapse { margin-bottom: 18px; }
 .message .el-button { margin-right: 20px; }
+.message a { color: var(--accent); }
 main .workbench .vue-repl {
   --bg: var(--surface);
   --bg-soft: var(--soft);

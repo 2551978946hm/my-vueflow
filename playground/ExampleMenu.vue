@@ -1,5 +1,7 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue'
+import { computed, nextTick, ref, watch } from 'vue'
+import { RouterLink } from 'vue-router'
+import { examplePath } from './paths'
 import { ElInput } from 'element-plus'
 import { cases, chapters, components } from './examples'
 
@@ -19,13 +21,18 @@ try {
   if (Array.isArray(saved)) open.value = new Set(saved)
 } catch { /* ! 存储不可用时仍允许切换目录。 */ }
 
-for (const section of sections) {
-  const active = section.groups.find(group => Object.hasOwn(group.items, props.current))
-  if (active) {
-    open.value.add(section.title)
-    open.value.add(active.title)
+const emit = defineEmits<{ select: [] }>()
+watch(() => props.current, async current => {
+  for (const section of sections) {
+    const active = section.groups.find(group => Object.hasOwn(group.items, current))
+    if (active) {
+      open.value.add(section.title)
+      open.value.add(active.title)
+    }
   }
-}
+  await nextTick()
+  list.value?.querySelector('[aria-current]')?.scrollIntoView({ block: 'nearest' })
+}, { immediate: true })
 
 function toggle(title: string) {
   if (open.value.has(title)) open.value.delete(title)
@@ -48,7 +55,6 @@ const results = computed(() => sections.map(section => ({
   })).filter(group => group.entries.length),
 })).filter(section => section.groups.length))
 
-onMounted(() => list.value?.querySelector('[aria-current]')?.scrollIntoView({ block: 'nearest' }))
 </script>
 
 <template>
@@ -77,8 +83,8 @@ onMounted(() => list.value?.querySelector('[aria-current]')?.scrollIntoView({ bl
               {{ group.title }}
             </button>
             <template v-if="isOpen(group.title)">
-              <a v-for="[id, label] in group.entries" :key="id" :href="'?example=' + id"
-                :aria-current="current === id ? 'page' : undefined">{{ label }}</a>
+              <RouterLink v-for="[id, label] in group.entries" :key="id" :to="examplePath(id)"
+                @click="emit('select')">{{ label }}</RouterLink>
             </template>
           </template>
         </template>
