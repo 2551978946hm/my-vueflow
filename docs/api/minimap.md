@@ -13,3 +13,5 @@
 ```
 
 [切换画布组件](../examples/panels.md) · [查看完整导入示例](./flow.md#可选画布组件)
+
+<PlaygroundLink example="panels" />

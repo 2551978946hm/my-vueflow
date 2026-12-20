@@ -35,6 +35,8 @@
 
 [基础示例](../examples/basic.md) · [实例方法](./methods.md) · [交互事件](./events.md)
 
+<PlaygroundLink example="basic" />
+
 ## 可选画布组件
 
 `MyVueFlow` 默认只显示画布内容。需要网格、小地图或视图按钮时，从库入口导入对应组件，放在画布的默认插槽内。可以单独使用，也可用 `v-if` 动态切换。

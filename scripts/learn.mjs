@@ -54,7 +54,7 @@ for (const name of chapters) {
     // * 完整项目源码只在读者展开或复制时下载。
     writeFileSync(dir + '/snapshot.ts', [
       "import example from './App.vue'",
-      "export default { example, source: () => import('./source') }",
+      `export default { id: '${id}', example, source: () => import('./source') }`,
     ].join('\n'))
     writeFileSync(dir + '/source.ts', [
       ...imports, 'export default {',

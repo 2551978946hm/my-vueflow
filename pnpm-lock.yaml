@@ -30,12 +30,18 @@ importers:
       '@vitejs/plugin-vue':
         specifier: ^6.0.0
         version: 6.1.1(vite@8.4.2(@types/node@22.20.8)(jiti@2.7.0))(vue@3.5.47(typescript@5.9.3))
+      '@vue/repl':
+        specifier: ^4.7.2
+        version: 4.7.2
       diff:
         specifier: ^9.0.0
         version: 9.0.0
       element-plus:
         specifier: ^2.14.9
         version: 2.14.9(vue@3.5.47(typescript@5.9.3))
+      es-module-shims:
+        specifier: ^2.8.4
+        version: 2.8.4
       tailwindcss:
         specifier: ^4.3.5
         version: 4.3.5
@@ -832,6 +838,9 @@ packages:
   '@vue/reactivity@3.5.47':
     resolution: {integrity: sha512-6iuspHOyn9yenqhwELQiOeBa+JX3bpLVadwg8cwNkslqcOJZHuSUsbF7EUw92nV4ifKjZzF78EQnLThHwOnfAA==}
 
+  '@vue/repl@4.7.2':
+    resolution: {integrity: sha512-6x0hisEd5XRYxhLit3fvPCfeUfXEjB3a8Z2Pl3scVa3kZjck4+ERQF4XCahC7PTabWb3He04u+j8q3MK4WZHrQ==}
+
   '@vue/runtime-core@3.5.47':
     resolution: {integrity: sha512-hd5oji/0YlB14d4kLvma8nj9q0ltYuWLS9Oi7IBNdqhNTPNxzmMRi4iRfI6X7I6uf6a7GtD7PZYdGZb/9fvixw==}
 
@@ -1013,6 +1022,9 @@ packages:
   entities@7.0.1:
     resolution: {integrity: sha512-TWrgLOFUQTH994YUyl1yT4uyavY5nNB5muff+RtWaqNVCAK408b5ZnnbNAUEWLTCpum9w6arT70i1XdQ4UeOPA==}
     engines: {node: '>=0.12'}
+
+  es-module-shims@2.8.4:
+    resolution: {integrity: sha512-ea5srn5L89PWVad6Qle6r2kg+HvvLiL/GHqgNx06eFrkERHkrTFWaqo1w8Sd+XI3Xr0iAG5x3ZQ7mQ/hnQzNpA==}
 
   esbuild@0.21.5:
     resolution: {integrity: sha512-mg3OPMV4hXywwpoDxu3Qda5xCKQi+vCTZq8S9J/EpkhB2HzKXq4SNFZE3+NK93JYxc8VMSep+lOUSC/RVKaBqw==}
@@ -2093,6 +2105,8 @@ snapshots:
     dependencies:
       '@vue/shared': 3.5.47
 
+  '@vue/repl@4.7.2': {}
+
   '@vue/runtime-core@3.5.47':
     dependencies:
       '@vue/reactivity': 3.5.47
@@ -2264,6 +2278,8 @@ snapshots:
       tapable: 2.3.6
 
   entities@7.0.1: {}
+
+  es-module-shims@2.8.4: {}
 
   esbuild@0.21.5:
     optionalDependencies:

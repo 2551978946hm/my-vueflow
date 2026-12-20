@@ -10,5 +10,5 @@
     "types": ["vite/client", "node"]
   },
   "vueCompilerOptions": { "strictTemplates": true, "dataAttributes": ["data-*"] },
-  "include": ["src/**/*", "demo/**/*", "vite.config.ts"]
+  "include": ["src/**/*", "demo/**/*", "playground/**/*", "vite.config.ts"]
 }

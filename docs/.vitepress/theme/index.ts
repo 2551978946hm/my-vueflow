@@ -1,12 +1,16 @@
 import { useRoute, type Theme } from 'vitepress'
 import DefaultTheme from 'vitepress/theme'
 import { h, watch } from 'vue'
+import PlaygroundLink from '../../components/PlaygroundLink.vue'
 import RouteProgress from './RouteProgress.vue'
 import 'my-vueflow/style.css'
 import './style.css'
 
 export default {
   extends: DefaultTheme,
+  enhanceApp({ app }) {
+    app.component('PlaygroundLink', PlaygroundLink)
+  },
   Layout: {
     setup() {
       const route = useRoute()

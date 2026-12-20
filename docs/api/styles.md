@@ -26,3 +26,5 @@
 <<< @/../src/styles/variables.css
 
 [在线修改强调色](../examples/theme.md)
+
+<PlaygroundLink example="theme" />

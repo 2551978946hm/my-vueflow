@@ -1,0 +1,65 @@
+html, html.dark {
+  --el-color-primary: #6054e9;
+  --el-color-primary-light-3: #8279f1;
+  --el-color-primary-dark-2: #4a40c8;
+  --el-border-radius-base: 8px;
+}
+html.dark { --el-color-primary: #9289ff; }
+body { margin: 0; font: 14px system-ui, sans-serif; }
+main {
+  --ink: #161a32;
+  --muted: #59627b;
+  --line: #e4e6f2;
+  --soft: #f5f6ff;
+  --accent: #5547df;
+  background: white;
+  color: var(--ink);
+  height: 100dvh;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+}
+main.dark {
+  color-scheme: dark;
+  --ink: #f2f4ff;
+  --muted: #bac2da;
+  --line: #363950;
+  --soft: #252941;
+  --accent: #b5abff;
+  background: #111426;
+}
+header, nav, footer, .brand { display: flex; align-items: center; gap: 10px; }
+header { padding: 12px 20px; border-bottom: 1px solid var(--line); gap: 24px; }
+.brand { text-decoration: none; font-size: 18px; letter-spacing: -.5px; color: var(--ink); }
+.brand span { color: var(--muted); font-size: 15px; letter-spacing: 0; }
+nav { margin-left: auto; }
+nav .el-link { margin-right: 10px; }
+header .el-select { width: 206px; }
+.el-button + .el-button { margin-left: 0; }
+footer { flex-wrap: wrap; padding: 4px 16px; border-top: 1px solid var(--line); color: var(--muted); font-size: 13px; }
+footer [role="status"] { margin-right: auto; }
+.message { overflow: auto; padding: 24px 6%; }
+.message pre { background: var(--soft); padding: 16px; overflow: auto; }
+.message .el-collapse { margin-bottom: 18px; }
+.message .el-button { margin-right: 20px; }
+main .vue-repl {
+  --color-branding: var(--accent);
+  --border: var(--line);
+  --header-height: 42px;
+}
+main.dark .vue-repl { --bg: #171a2a; --bg-soft: #111426; }
+.wide .split-pane > .left { display: none; }
+.wide .split-pane > .right { width: 100% !important; }
+@media (max-width: 850px) {
+  .brand span, nav .el-link { display: none; }
+}
+@media (max-width: 720px) {
+  header { flex-wrap: wrap; gap: 10px; padding: 10px 12px; }
+  header .el-select { order: 3; width: 100%; }
+  footer .expand { display: none; }
+  nav { gap: 6px; }
+  nav .el-button { padding-inline: 8px; }
+  footer { padding-inline: 8px; gap: 0; font-size: 12px; }
+  footer .el-button { padding-inline: 5px; font-size: 12px; }
+  footer [role="status"] { flex: 1; }
+  .wide .split-pane > .left { display: block; }
+}

@@ -1,7 +1,11 @@
 <script setup lang="ts">
-import { nextTick, onMounted, ref, type Component } from 'vue'
+import { useData } from 'vitepress'
+import PlaygroundLink from './PlaygroundLink.vue'
+import { computed, nextTick, onMounted, ref, type Component } from 'vue'
 
-const props = defineProps<{ example: Component, loadSource?: () => Promise<void> }>()
+const { page } = useData()
+const props = defineProps<{ example: Component, playground?: string, loadSource?: () => Promise<void> }>()
+const playgroundId = computed(() => props.playground ?? page.value.relativePath.replace(/^examples\/|\.md$/g, ''))
 const ready = ref(false)
 onMounted(() => { ready.value = true })
 const revision = ref(0)
@@ -50,6 +54,7 @@ async function copy() {
     </div>
     <div class="sample-tools">
       <span role="status">{{ message }}</span>
+      <PlaygroundLink :example="playgroundId" />
       <button @click="revision++; message = ''">重置示例</button>
       <button @click="copy">复制源码</button>
       <button :aria-expanded="expanded" @click="toggleSource">

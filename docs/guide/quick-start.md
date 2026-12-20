@@ -24,7 +24,7 @@ import DemoBlock from '../components/DemoBlock.vue'
 import Basic from '../examples/demos/basic/App.vue'
 </script>
 
-<DemoBlock :example="Basic">
+<DemoBlock :example="Basic" playground="basic">
 
 ::: code-group
 

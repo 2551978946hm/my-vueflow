@@ -12,8 +12,9 @@
     "docs:build": "pnpm run docs:prepare && vitepress build docs",
     "docs:preview": "vitepress preview docs",
     "docs:typecheck": "pnpm run docs:steps && pnpm run build && vue-tsc -p docs/tsconfig.json --noEmit",
-    "docs:prepare": "pnpm run docs:steps && pnpm run build && pnpm run build:demo --base /my-vueflow/demo/ --outDir ../docs/public/demo",
-    "docs:steps": "node scripts/learn.mjs"
+    "docs:prepare": "pnpm run docs:steps && pnpm run build && pnpm run build:demo --base /my-vueflow/demo/ --outDir ../docs/public/demo && pnpm run build:playground",
+    "docs:steps": "node scripts/learn.mjs",
+    "build:playground": "vite build playground --config playground/vite.config.ts"
   },
   "devDependencies": {
     "@tailwindcss/vite": "^4.3.5",
@@ -21,8 +22,10 @@
     "@types/d3-zoom": "^3.0.9",
     "@types/node": "^22.20.8",
     "@vitejs/plugin-vue": "^6.0.0",
+    "@vue/repl": "^4.7.2",
     "diff": "^9.0.0",
     "element-plus": "^2.14.9",
+    "es-module-shims": "^2.8.4",
     "tailwindcss": "^4.3.5",
     "typescript": "~5.9.3",
     "vite": "^8.0.0",

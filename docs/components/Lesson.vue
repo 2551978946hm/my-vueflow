@@ -4,7 +4,7 @@ import DemoBlock from './DemoBlock.vue'
 
 type Files = Record<string, string>
 const props = defineProps<{
-  step: { example: Component, source: () => Promise<{ default: Files }> }
+  step: { id: string, example: Component, source: () => Promise<{ default: Files }> }
   initial?: string
 }>()
 const current = ref(props.initial ?? 'App.vue')
@@ -19,7 +19,7 @@ async function loadSource() {
 </script>
 
 <template>
-  <DemoBlock :example="step.example" :load-source="loadSource">
+  <DemoBlock :example="step.example" :playground="'learn-' + step.id" :load-source="loadSource">
     <div class="tabs">
       <button v-for="(_, name) in files" :key="name" :aria-pressed="current === name"
         @click="selectFile(name, $event)">{{ name }}</button>

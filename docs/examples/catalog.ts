@@ -1,0 +1,15 @@
+export const examples = {
+  basic: '基础流程图',
+  'custom-node': '自定义节点',
+  handles: '自定义连接点',
+  'custom-edge': '自定义连线',
+  labels: '连线标签',
+  bounds: '节点边界',
+  viewport: '视图控制',
+  panels: '画布组件',
+  selection: '选择与框选',
+  readonly: '只读模式',
+  hooks: '前置钩子',
+  methods: '编程式 API',
+  theme: '主题定制',
+}

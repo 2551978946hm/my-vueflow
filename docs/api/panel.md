@@ -66,3 +66,5 @@ const open = ref(false)
 ```
 
 [体验四边面板](../examples/panels.md) · [查看画布组件](./flow.md#可选画布组件)
+
+<PlaygroundLink example="panels" />

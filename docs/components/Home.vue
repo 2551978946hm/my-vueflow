@@ -22,7 +22,7 @@ const features = [
         <p>基于 Vue 3 和 TypeScript 的流程图组件。<br>自定义节点与连线，把业务流程变成可交互的画布。</p>
         <div class="actions">
           <a :href="withBase('/guide/quick-start.html')">快速开始 <span>→</span></a>
-          <a :href="withBase('/demo/index.html')" target="_blank" rel="noopener">在线体验 ↗</a>
+          <a :href="withBase('/playground/index.html')" target="_blank" rel="noopener">在线体验 ↗</a>
         </div>
       </div>
       <div class="play">
