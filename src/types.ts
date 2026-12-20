@@ -25,6 +25,10 @@ export interface FlowNode<Data = unknown> extends Point {
   type?: string
   label?: string
   data?: Data
+  draggable?: boolean
+  selectable?: boolean
+  connectable?: boolean
+  deletable?: boolean
 }
 
 export interface NodeProps<Data = unknown> {

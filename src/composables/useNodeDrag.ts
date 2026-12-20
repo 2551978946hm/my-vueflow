@@ -1,4 +1,4 @@
-import { computed, onBeforeUnmount, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, ref, shallowReactive, watchEffect } from 'vue'
 import type { FlowNode, NodeDrag, NodePress, Point } from '../types.js'
 import { constrainDrag } from '../core/geometry.js'
 import type { FlowState } from './useFlowState.js'
@@ -6,29 +6,35 @@ import type { Selection } from './useSelection.js'
 
 export function useNodeDrag(state: FlowState, selection: Selection) {
   const {
-    props, nodes, canvas, emit, activePointer, canStart, canDrag, suppressClick,
+    props, nodes, canvas, emit, activePointer, canStart, canSelect, canDrag, suppressClick,
     zoom, pan, translateTo, pending, check, cancelPending,
   } = state
   const { selectedNodes, requestSelection, toggleNode } = selection
 
   const press = ref<NodePress | null>(null)
-  const dragGroup = new Map<string, Point>()
+  const dragGroup = shallowReactive(new Map<string, Point>())
   let lastDrag: NodeDrag | null = null
   let initialPan: Point
   let frame: number | undefined
   let lastTime: number | undefined
   let queuedMove: PointerEvent | null = null
 
-  watch([canDrag, () => props.elementsSelectable], ([draggable, selectable], [, wasSelectable]) => {
-    if (!draggable || (!selectable && wasSelectable)) cancelDrag()
+  watchEffect(() => {
+    if (activePointer.value === null || !press.value) return
+    const pressed = state.byId.value.get(press.value.nodeId)
+    if (!pressed || !canDrag(pressed)) return cancelDrag()
+    for (const id of dragGroup.keys()) {
+      const member = state.byId.value.get(id)
+      if (!member || !canDrag(member)) return cancelDrag()
+    }
   })
 
   function recordPress(node: FlowNode, event: PointerEvent) {
     if (!canStart(event)) return
     suppressClick.value = false
     canvas.value?.focus({ preventScroll: true })
-    if (props.elementsSelectable && (event.metaKey || event.ctrlKey)) {
-      toggleNode(node.id)
+    if (event.metaKey || event.ctrlKey) {
+      if (canSelect(node)) toggleNode(node.id)
       return
     }
     press.value = {
@@ -38,7 +44,7 @@ export function useNodeDrag(state: FlowState, selection: Selection) {
     }
     emit('node-press', press.value)
     const start = press.value
-    if (canDrag.value) {
+    if (canDrag(node)) {
       initialPan = { ...pan.value }
       activePointer.value = event.pointerId
       const target = event.currentTarget as Element
@@ -48,15 +54,16 @@ export function useNodeDrag(state: FlowState, selection: Selection) {
     function prepareDrag(allowed: boolean) {
       if (activePointer.value === null || press.value !== start) return
       if (!allowed) return cancelDrag()
+      const groupDrag = selectedNodes.value.has(node.id)
       for (const item of nodes.value) {
-        if (item.id === node.id || selectedNodes.value.has(item.id)) {
+        if (item.id === node.id || (groupDrag && selectedNodes.value.has(item.id) && canDrag(item))) {
           dragGroup.set(item.id, { x: item.x, y: item.y })
         }
       }
       if (queuedMove) moveNode(node, queuedMove)
     }
 
-    if (props.elementsSelectable && !selectedNodes.value.has(node.id)) {
+    if (canSelect(node) && !selectedNodes.value.has(node.id)) {
       requestSelection(new Set([node.id]), new Set(), prepareDrag)
     } else {
       prepareDrag(true)
@@ -92,7 +99,7 @@ export function useNodeDrag(state: FlowState, selection: Selection) {
     if (!dx && !dy) return
     const group = { node, nodes: nodes.value.filter(item => dragGroup.has(item.id)) }
     return check('beforeDrag', group, allowed => {
-      if (!allowed || !canDrag.value) return cancelDrag()
+      if (!allowed || !canDrag(node)) return cancelDrag()
       lastDrag = group
       emit('node-drag-start', group)
       if (queuedMove && queuedMove !== event) moveNode(node, queuedMove)
@@ -124,7 +131,7 @@ export function useNodeDrag(state: FlowState, selection: Selection) {
     if (frame !== undefined) cancelAnimationFrame(frame)
     frame = requestAnimationFrame(time => {
       frame = undefined
-      if (!lastDrag || !canDrag.value || !props.autoPanOnNodeDrag) return stopAutoPan()
+      if (!lastDrag || !canDrag(node) || !props.autoPanOnNodeDrag) return stopAutoPan()
       // * 以 60Hz 下每帧最多 15px 为基准，避免后台恢复时视图跳动。
       const step = (lastTime === undefined ? 15 : Math.min(32, time - lastTime) * 0.9) / zoom.value
       lastTime = time

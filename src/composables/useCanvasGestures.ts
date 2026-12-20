@@ -7,12 +7,12 @@ import type { Selection } from './useSelection.js'
 
 export function useCanvasGestures(state: FlowState, selection: Selection) {
   const {
-    props, emit, canvas, canvasPoint, translateTo,
+    canMarquee, emit, canvas, canvasPoint, translateTo,
     busy, canStart, placing, panStart, marquee, suppressClick,
   } = state
   const { selectInBox, requestSelection } = selection
 
-  watch(() => props.elementsSelectable, enabled => {
+  watch(canMarquee, enabled => {
     if (!enabled) marquee.value = null
   })
 
@@ -64,7 +64,7 @@ export function useCanvasGestures(state: FlowState, selection: Selection) {
     if (!canStart(event)) return
     canvas.value?.focus({ preventScroll: true })
     suppressClick.value = placing.value
-    if (props.elementsSelectable && event.shiftKey && !placing.value) {
+    if (canMarquee.value && event.shiftKey && !placing.value) {
       const point = canvasPoint(event)
       suppressClick.value = true
       marquee.value = { start: point, end: point, pointerId: event.pointerId, additive: event.metaKey || event.ctrlKey }

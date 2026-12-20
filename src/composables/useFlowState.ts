@@ -20,8 +20,10 @@ export function useFlowState(props: Options, nodes: Ref<FlowNode[]>, edges: Ref<
   const draft = ref<{ source: string, sourceHandle?: string, pointerId: number, point: Point } | null>(null)
 
   const placing = computed(() => !props.readOnly && !!props.placingNode)
-  const canDrag = computed(() => !props.readOnly && props.nodesDraggable)
-  const canConnect = computed(() => !props.readOnly && props.nodesConnectable && !placing.value)
+  const canSelect = (node: FlowNode) => node.selectable ?? props.elementsSelectable
+  const canDrag = (node: FlowNode) => !props.readOnly && (node.draggable ?? props.nodesDraggable)
+  const canConnect = (node: FlowNode) => !props.readOnly && !placing.value && (node.connectable ?? props.nodesConnectable)
+  const canMarquee = computed(() => props.elementsSelectable || nodes.value.some(canSelect))
   const { check, pending, cancelPending } = useBeforeHooks(props, nodes, edges)
   const busy = computed(() => !!pending.value || activePointer.value !== null || !!draft.value || !!panStart.value || !!marquee.value)
 
@@ -46,7 +48,7 @@ export function useFlowState(props: Options, nodes: Ref<FlowNode[]>, edges: Ref<
 
   return {
     props, nodes, edges, byId, emit, ...dimensions, canvas, canvasPoint,
-    suppressClick, activePointer, panStart, marquee, draft, placing, canDrag, canConnect,
+    suppressClick, activePointer, panStart, marquee, draft, placing, canSelect, canMarquee, canDrag, canConnect,
     check, pending, cancelPending, busy, canStart, canWrite,
     pan, zoom, visibleArea, translateTo, limits, viewApi,
   }

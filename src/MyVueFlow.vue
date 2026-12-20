@@ -29,7 +29,11 @@ const emit = defineEmits<Omit<MyVueFlowEvents, 'update:nodes' | 'update:edges'>>
 defineSlots<MyVueFlowSlots>()
 
 function nodeStyle(node: FlowNode) {
-  const position = { left: node.x + 'px', top: node.y + 'px' }
+  const position = {
+    left: node.x + 'px', top: node.y + 'px',
+    '--mvf-node-cursor': canDrag(node) ? 'grab' : canSelect(node) ? 'pointer' : 'default',
+    '--mvf-handle-cursor': canConnect(node) ? 'crosshair' : 'default',
+  }
   return !customRenderer(node)
     ? { ...position, width: nodeWidth + 'px', height: nodeHeight + 'px' }
     : { ...position, width: 'max-content' }
@@ -37,7 +41,7 @@ function nodeStyle(node: FlowNode) {
 
 const state = useFlowState(props, nodes, edges, emit)
 const {
-  nodeSize, customRenderer, vMeasure, canvas, byId, canWrite, placing, busy, canDrag, canConnect, suppressClick,
+  nodeSize, customRenderer, vMeasure, canvas, byId, canWrite, placing, busy, canSelect, canDrag, canConnect, suppressClick,
   panStart, activePointer, pan, zoom, visibleArea, limits, viewApi,
 } = state
 const { fitView, resetView } = viewApi
@@ -75,8 +79,6 @@ provide(flowKey, { nodes, nodeSize, selectedNodes, pan, zoom, visibleArea, busy,
     :class="{
       'mvf--panning': panStart,
       'mvf--placing': placing,
-      'mvf--draggable': canDrag,
-      'mvf--connectable': canConnect,
       'mvf--selectable': elementsSelectable,
     }"
     aria-label="节点画布"

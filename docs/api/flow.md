@@ -37,6 +37,30 @@
 
 <PlaygroundLink example="basic" />
 
+## 节点交互权限
+
+在 `FlowNode` 上设置以下可选布尔属性。省略时使用表中的默认值，显式设置 `true` 或 `false` 时优先使用节点值。全局 `readOnly` 始终禁止拖动、连线和删除，选择仍由 `selectable` 控制。
+
+| 节点属性 | 默认值 | 行为 |
+| --- | --- | --- |
+| `draggable` | `nodesDraggable` | 禁用后不能拖动，多选拖动时也保持原位 |
+| `selectable` | `elementsSelectable` | 控制点选、多选和框选。关闭后取消该节点的选中状态，仍可单独允许拖动 |
+| `connectable` | `nodesConnectable` | 手动连线要求两端节点都允许连接。关闭后保留已有连线 |
+| `deletable` | `true` | 控制键盘删除、工具栏删除和 `removeNode(id)`。受保护的节点仍可被选中 |
+
+```ts
+const nodes: FlowNode[] = [
+  { id: 'start', x: 0, y: 0, draggable: false, deletable: false },
+  { id: 'task', x: 160, y: 0, draggable: true, connectable: true },
+]
+```
+
+批量删除跳过受保护的节点，删除其余选中节点及其关联边，也会删除单独选中的边。`beforeDelete` 只收到实际要删除的成员。节点保护不阻止应用直接替换 `v-model:nodes`。拖动和连线开关只限制手势，程序仍可通过 `updateNode` 修改位置或通过 `addEdge` 建立连线。
+
+[试用节点交互权限](../examples/permissions.md)
+
+<PlaygroundLink example="permissions" />
+
 ## 可选画布组件
 
 `MyVueFlow` 默认只显示画布内容。需要网格、小地图或视图按钮时，从库入口导入对应组件，放在画布的默认插槽内。可以单独使用，也可用 `v-if` 动态切换。

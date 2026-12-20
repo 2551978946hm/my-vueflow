@@ -687,3 +687,117 @@ test('coordinate methods use the current viewport and canvas inner edge even bef
   const result = flow.screenToFlowPosition(flow.flowToScreenPosition(point))
   assert.ok(Math.abs(result.x - point.x) < 1e-10 && Math.abs(result.y - point.y) < 1e-10)
 })
+
+test('node overrides work with global selection and dragging disabled, except in read-only mode', async t => {
+  const { props, drag, item, toolbar, flow } = dragFixture(t, {
+    elementsSelectable: false, nodesDraggable: false,
+    nodes: [{ id: 'a', x: 10, y: 20, draggable: true, selectable: true, deletable: false }],
+  })
+  assert.deepEqual(await drag(30, 20), [[40, 40]])
+  assert.match(item(0).props.class!, /mvf__node--selected/)
+  assert.equal(toolbar().canDelete, false)
+  assert.equal(await flow.removeNode('a'), false)
+  props.readOnly = true
+  props.nodes[0].selectable = false
+  await nextTick()
+  assert.deepEqual(await drag(30, 20), [[40, 40]])
+  assert.doesNotMatch(item(0).props.class!, /mvf__node--selected/)
+})
+
+test('group drag and deletion filter permissions independently before hooks', async t => {
+  const actions: string[][] = []
+  const { props, drag, select, toolbar, item } = dragFixture(t, {
+    nodes: [
+      { id: 'a', x: 10, y: 20, deletable: false },
+      { id: 'b', x: 140, y: 90, draggable: false },
+      { id: 'c', x: 300, y: 0, selectable: false },
+    ],
+    edges: [{ source: 'a', target: 'b' }, { source: 'a', target: 'c' }],
+    'onUpdate:edges': edges => { props.edges = edges },
+    beforeDrag: ({ nodes }) => { actions.push(nodes.map(n => n.id)); return true },
+    beforeDelete: ({ nodes }) => { actions.push(nodes.map(n => n.id)); return true },
+  })
+  select(0)
+  select(1)
+  select(2)
+  assert.deepEqual(await drag(20, 10), [[30, 30], [140, 90], [300, 0]])
+  await toolbar().deleteSelection()
+  await nextTick()
+  assert.deepEqual(actions, [['a'], ['b']])
+  assert.deepEqual(props.nodes.map(n => n.id), ['a', 'c'])
+  assert.deepEqual(props.edges, [{ source: 'a', target: 'c' }])
+  assert.match(item(0).props.class!, /mvf__node--selected/)
+  assert.equal(toolbar().canDelete, false)
+})
+
+test('marquee respects node overrides without enabling edge selection', async t => {
+  const { root, event, props, item, toolbar } = dragFixture(t, {
+    elementsSelectable: false,
+    nodes: [
+      { id: 'a', x: 10, y: 20, selectable: true, deletable: false },
+      { id: 'b', x: 140, y: 90, selectable: true, deletable: false },
+      { id: 'c', x: 250, y: 90 },
+    ],
+    edges: [{ source: 'a', target: 'b' }],
+  })
+  const canvas = tree(root).find(el => el.tag === 'section')!
+  const pointer = { ...event, target: canvas, currentTarget: canvas, shiftKey: true }
+  canvas.props.onPointerdown(pointer)
+  canvas.props.onPointerup({ ...pointer, clientX: 400, clientY: 200, type: 'pointerup' })
+  await nextTick()
+  assert.match(item(0).props.class!, /mvf__node--selected/)
+  assert.match(item(1).props.class!, /mvf__node--selected/)
+  assert.doesNotMatch(item(2).props.class!, /mvf__node--selected/)
+  assert.equal(toolbar().canDelete, false)
+  props.nodes[0].selectable = false
+  await nextTick()
+  assert.doesNotMatch(item(0).props.class!, /mvf__node--selected/)
+})
+
+test('connection gestures check both nodes and cancel when the source is locked', async t => {
+  const { root, event, props, toolbar } = dragFixture(t, {
+    nodesConnectable: false,
+    'onUpdate:edges': edges => { props.edges = edges },
+  })
+  const canvas = tree(root).find(el => el.tag === 'section')!
+  browserMocks.document = { elementFromPoint: () => ({ closest: () => ({
+    closest: () => canvas, dataset: { mvfInput: 'b' },
+  }) }) }
+  t.after(() => { delete browserMocks.document })
+  const port = tree(root).find(el => el.props.class === 'mvf__handle mvf__handle--source')!
+  const pointer = { ...event, currentTarget: port, stopPropagation() {} }
+  props.nodes[0].connectable = true
+  await nextTick()
+  port.props.onPointerdown(pointer)
+  await nextTick()
+  assert.equal(toolbar().busy, true)
+  port.props.onPointerup(pointer)
+  assert.equal(props.edges.length, 0)
+  props.nodes[1].connectable = true
+  await nextTick()
+  port.props.onPointerdown(pointer)
+  props.nodes[0].connectable = false
+  await nextTick()
+  assert.equal(toolbar().busy, false)
+  props.nodes[0].connectable = true
+  await nextTick()
+  port.props.onPointerdown(pointer)
+  port.props.onPointerup(pointer)
+  assert.equal(props.edges.length, 1)
+})
+
+test('dragging an unselectable node leaves previous selection in place and respects a live lock', async t => {
+  const { props, drag, select, item, event, toolbar } = dragFixture(t)
+  props.nodes[0].selectable = false
+  await nextTick()
+  select(1)
+  assert.deepEqual(await drag(10, 15), [[20, 35], [140, 90]])
+  assert.match(item(1).props.class!, /mvf__node--selected/)
+  const node = item(0)
+  node.props.onPointerdown({ ...event, currentTarget: node })
+  props.nodes[0].draggable = false
+  await nextTick()
+  node.props.onPointermove({ ...event, clientX: 30 })
+  assert.equal(toolbar().busy, false)
+  assert.equal(props.nodes[0].x, 20)
+})

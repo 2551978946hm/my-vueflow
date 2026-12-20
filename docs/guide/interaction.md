@@ -6,7 +6,7 @@
 
 ## 保护数据
 
-先用[只读模式](../examples/readonly.md)限制整体编辑。若只需防止误移动，把 `nodes-draggable` 设为 false。应用还需要控制自定义节点里的输入框和外部表单。
+先用[只读模式](../examples/readonly.md)限制整体编辑。用 `nodes-draggable` 配置默认拖动权限，也可以[为单个节点设置交互权限](../api/flow.md#节点交互权限)。应用还需要控制自定义节点里的输入框和外部表单。
 
 ## 在操作前校验
 
