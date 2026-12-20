@@ -17,7 +17,7 @@ export function useFlowState(props: Options, nodes: Ref<FlowNode[]>, edges: Ref<
   const activePointer = ref<number | null>(null)
   const panStart = ref<Point & { pointerId: number, pointerX: number, pointerY: number } | null>(null)
   const marquee = ref<{ start: Point, end: Point, pointerId: number, additive: boolean } | null>(null)
-  const draft = ref<{ source: string, sourceHandle?: string, pointerId: number, point: Point } | null>(null)
+  const draft = ref<{ source: string, sourceHandle?: string, pointerId: number, point: Point, candidate?: FlowEdge } | null>(null)
 
   const placing = computed(() => !props.readOnly && !!props.placingNode)
   const canSelect = (node: FlowNode) => node.selectable ?? props.elementsSelectable

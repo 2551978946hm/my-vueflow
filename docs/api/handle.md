@@ -44,3 +44,11 @@ const edges = ref([
 [尝试多端口连线](../examples/handles.md)
 
 <PlaygroundLink example="handles" />
+
+## 端口吸附
+
+从输出端口拖出连线，靠近输入端口时，预览线会吸附到端口中心。默认半径为 20 个画布单位，放大到 2 倍后对应屏幕上的 40 像素。可在 `MyVueFlow` 上设置 `:connection-radius="30"` 调整范围，设为 `0` 时仍可直接拖到端口上。
+
+直接命中的输入端口优先，否则选取范围内最近的输入端口。绿色实线圈表示可以松手尝试连接。自连接、重复连线和禁用连接的端口显示红色虚线圈，预览线继续跟随指针。松手后仍需通过 [beforeConnect](./events.md) 校验。
+
+[试试端口吸附](../examples/handles.md)

@@ -120,3 +120,73 @@ test('edge labels follow the curve, emit the edge on double click and hide when 
   assert.equal(label(), undefined)
   app.unmount()
 })
+
+test('connection radius uses flow coordinates and direct hits take priority over nearby ports', async t => {
+  browserMocks.ResizeObserver = class { observe() {} unobserve() {} disconnect() {} }
+  const root = element('root')
+  const edges = ref<FlowEdge[]>([])
+  const radius = ref(20)
+  const nodes = [
+    { id: 'a', x: 0, y: 0 }, { id: 'b', x: 200, y: 0 }, { id: 'c', x: 210, y: 0 },
+  ]
+  const app = renderer.createApp({ render: () => h(MyVueFlow, {
+    nodes, edges: edges.value, minZoom: 2, connectionRadius: radius.value,
+    'onUpdate:edges': value => { edges.value = value },
+  }) })
+  app.mount(root)
+  t.after(() => {
+    app.unmount()
+    delete browserMocks.ResizeObserver
+    delete browserMocks.document
+  })
+  await nextTick()
+  const canvas = tree(root).find(el => el.tag === 'section')!
+  const source = tree(root).find(el => el.props.class === 'mvf__handle mvf__handle--source')!
+  const state = (id: string) => tree(root).find(el => el.props['data-mvf-input'] === id)!.props.class
+  const preview = () => tree(root).find(el => el.props.class === 'mvf__preview')?.props.d
+  let direct: string | undefined
+  browserMocks.document = { elementFromPoint: () => ({
+    closest: (selector: string) => selector === '[data-mvf-canvas]' ? canvas
+      : direct ? { closest: () => canvas, dataset: { mvfInput: direct } } : null,
+  }) }
+  const pointer = (x: number) => ({
+    button: 0, isPrimary: true, pointerId: 1, clientX: x * 2, clientY: 52, currentTarget: source, stopPropagation() {},
+  })
+  async function move(x: number) {
+    source.props.onPointermove(pointer(x))
+    await nextTick()
+  }
+  source.props.onPointerdown(pointer(98))
+  await move(179)
+  assert.match(source.props.class!, /mvf__handle--start/)
+  assert.match(preview()!, / 179 26$/)
+  await move(180)
+  assert.match(state('b')!, /mvf__handle--valid/)
+  assert.match(preview()!, / 200 26$/)
+  await move(208)
+  assert.match(state('c')!, /mvf__handle--valid/)
+  direct = 'b'
+  await move(208)
+  assert.match(preview()!, / 200 26$/)
+  source.props.onPointerup(pointer(208))
+  await nextTick()
+  assert.deepEqual(edges.value, [{ source: 'a', target: 'b' }])
+  assert.equal(state('b'), 'mvf__handle mvf__handle--target')
+  direct = undefined
+  source.props.onPointerdown(pointer(98))
+  await move(185)
+  assert.match(state('b')!, /mvf__handle--invalid/)
+  assert.match(preview()!, / 185 26$/)
+  source.props.onPointerup(pointer(185))
+  radius.value = 0
+  await nextTick()
+  source.props.onPointerdown(pointer(98))
+  await move(225)
+  assert.equal(state('c'), 'mvf__handle mvf__handle--target')
+  source.props.onPointerup(pointer(225))
+  assert.equal(edges.value.length, 1)
+  source.props.onPointerdown(pointer(98))
+  direct = 'c'
+  source.props.onPointerup(pointer(210))
+  assert.equal(edges.value[1].target, 'c')
+})

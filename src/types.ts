@@ -122,6 +122,7 @@ export interface FlowOptions {
   readOnly?: boolean
   nodesDraggable?: boolean
   nodesConnectable?: boolean
+  connectionRadius?: number
   elementsSelectable?: boolean
   placingNode?: boolean
   minZoom?: number
