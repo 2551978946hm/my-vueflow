@@ -27,6 +27,7 @@ export function useViewport(props: FlowOptions, nodes: Ref<FlowNode[]>, canvas: 
     .extent((): [[number, number], [number, number]] => [[0, 0], [size.value.width, size.value.height]])
     .touchable(false)
     .filter((event: WheelEvent) => {
+      if ((event.target as Element | null)?.closest?.('.nowheel')) return false
       // * 到达缩放边界时也阻止页面滚动。
       event.preventDefault()
       return !busy.value && event.deltaY !== 0

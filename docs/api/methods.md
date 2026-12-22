@@ -39,7 +39,7 @@ async function createFlow() {
 | `getEdges()`、`getEdge(key)` | 查询全部连线或单条连线 |
 | `addEdge(edge)` | 添加连线，检查端口、重复连接和自连接。可指定唯一的字符串 ID |
 | `updateEdge(key, patch)` | 浅合并更新标签、端点或端口。已有 ID 不可更改 |
-| `removeEdge(key)` | 删除单条连线，保留两端节点 |
+| `removeEdge(key)` | 删除单条连线，保留两端节点。边设置 `deletable: false` 时返回 `false` |
 
 连线的 `key` 可以是字符串 ID，也可以是 `{ source, target, sourceHandle?, targetHandle? }`。例如，`await flow.value.updateEdge({ source: 'a', target: 'b' }, { label: '通过' })`。多端口连线建议传入具体端口 ID。查询同步返回浅拷贝，单项未命中返回 `undefined`。嵌套的 `data` 仍共享引用。
 

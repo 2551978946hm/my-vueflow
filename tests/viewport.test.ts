@@ -801,3 +801,31 @@ test('dragging an unselectable node leaves previous selection in place and respe
   assert.equal(toolbar().busy, false)
   assert.equal(props.nodes[0].x, 20)
 })
+
+test('node threshold uses screen distance and preserves clicks at half zoom', async t => {
+  let clicks = 0
+  const { drag, item } = dragFixture(t, { nodeDragThreshold: 5, maxZoom: 0.5, onNodeClick: () => clicks++ })
+  await nextTick()
+  assert.deepEqual((await drag(3, 4))[0], [10, 20])
+  item(0).props.onClick({})
+  assert.equal(clicks, 1)
+  assert.deepEqual((await drag(6, 0))[0], [22, 20])
+  item(0).props.onClick({})
+  assert.equal(clicks, 1)
+})
+
+test('only a matching drag handle starts a drag and nodrag wins inside it', async t => {
+  const { props, item, event } = dragFixture(t)
+  props.nodes[0].dragHandle = '.title'
+  await nextTick()
+  const node = Object.assign(item(0), { contains: () => true })
+  for (const area of ['body', 'nodrag', 'title']) {
+    const target = { closest: (selector: string) =>
+      selector === '.title' ? area !== 'body' : area === 'nodrag' }
+    node.props.onPointerdown({ ...event, currentTarget: node, target })
+    node.props.onPointermove({ ...event, clientX: 12 })
+    node.props.onPointerup({ ...event, type: 'pointerup' })
+    await nextTick()
+    assert.equal(props.nodes[0].x, area === 'title' ? 22 : 10)
+  }
+})

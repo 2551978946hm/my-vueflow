@@ -1,12 +1,13 @@
-import { computed, ref, type Ref } from 'vue'
-import { edgeGeometry, findPort, layoutHandles } from '../core/geometry.js'
+import { computed, shallowReactive, type Ref } from 'vue'
+import { routeEdge } from '../core/edgePaths.js'
+import { findPort, layoutHandles } from '../core/geometry.js'
 import type { FlowEdge, HandleProps, HandleType } from '../types.js'
 import type { FlowState } from './useFlowState.js'
 
-export function useEdgeLayout({ props, nodes, edges, byId, nodeSize }: FlowState, selectedEdges: Ref<Set<FlowEdge>>) {
-  const registry = ref(new Map<string, Set<HandleProps>>())
+export function useEdgeLayout({ props, nodes, edges, byId, nodeSize, edgeOptions }: FlowState, selectedEdges: Ref<Set<FlowEdge>>) {
+  const registry = shallowReactive(new Map<string, Set<HandleProps>>())
   const ports = computed(() => new Map(nodes.value.map(node => [
-    node.id, layoutHandles(Array.from(registry.value.get(node.id) ?? []), nodeSize(node.id)),
+    node.id, layoutHandles(Array.from(registry.get(node.id) ?? []), nodeSize(node.id), node),
   ])))
 
   function endpoint(nodeId: string, type: HandleType, handleId?: string) {
@@ -27,11 +28,15 @@ export function useEdgeLayout({ props, nodes, edges, byId, nodeSize }: FlowState
     const target = endpoint(edge.target, 'target', edge.targetHandle)
     if (!source || !target) return []
     const selected = selectedEdges.value.has(edge)
-    const renderer = edge.type && props.edgeTypes && Object.hasOwn(props.edgeTypes, edge.type)
-      ? props.edgeTypes[edge.type] : undefined
+    const options = edgeOptions(edge)
+    const { type } = options
+    const renderer = type && props.edgeTypes && Object.hasOwn(props.edgeTypes, type)
+      ? props.edgeTypes[type] : undefined
+    const { markers, controls, ...geometry } = routeEdge(source, target, selected, renderer ? {} : options)
     return [{
+      markers, controls, options,
       id: edgeKey(edge), renderer,
-      props: { edge, data: edge.data, source, target, selected, ...edgeGeometry(source, target, selected) },
+      props: { edge, data: edge.data, source, target, selected, ...geometry },
     }]
   }))
 

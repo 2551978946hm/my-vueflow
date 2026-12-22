@@ -1,8 +1,8 @@
-import type { EdgeEndpoint, HandleProps, HandlePosition, HandleType, Point, Rect } from '../types.js'
+import type { EdgeEndpoint, FlowNode, HandleOptions, HandleProps, HandlePosition, HandleType, Point, Rect } from '../types.js'
 
 type HandleConfig = Omit<HandleProps, 'id'> & { id?: string }
-interface Anchor extends Point { dx: number; dy: number }
-export type Port = EdgeEndpoint
+interface Anchor extends Point { dx: number; dy: number; size?: number }
+export type Port = EdgeEndpoint & HandleOptions
 
 export const nodeWidth = 98
 export const nodeHeight = 52
@@ -12,25 +12,27 @@ export const defaultSize: NodeSize = { width: nodeWidth, height: nodeHeight }
 const directions = {
   left: [-1, 0], right: [1, 0], top: [0, -1], bottom: [0, 1],
 }
-const defaults: HandleConfig[] = [
-  { type: 'target', position: 'left' },
-  { type: 'source', position: 'right' },
-]
+function builtinHandles({ sourcePosition = 'right', targetPosition = 'left' }: Partial<FlowNode>) {
+  const handles: HandleConfig[] = []
+  if (targetPosition) handles.push({ type: 'target', position: targetPosition })
+  if (sourcePosition) handles.push({ type: 'source', position: sourcePosition })
+  return handles
+}
 
-export function layoutHandles(handles: HandleConfig[], size = defaultSize): Port[] {
-  const ports = handles.length ? handles : defaults
+export function layoutHandles(handles: HandleConfig[], size = defaultSize, node: Partial<FlowNode> = {}): Port[] {
+  const ports = handles.length ? handles : builtinHandles(node)
   const counts = new Map<HandlePosition, number>()
   const indices = new Map<HandlePosition, number>()
   for (const { position } of ports) counts.set(position, (counts.get(position) ?? 0) + 1)
-  return ports.map(({ type, id, position }) => {
+  return ports.map(({ type, id, position, ...options }) => {
     const index = (indices.get(position) ?? 0) + 1
     indices.set(position, index)
     const ratio = index / (counts.get(position)! + 1)
     const [dx, dy] = directions[position]
     return {
-      type, id, dx, dy,
-      x: size.width * (dx ? (dx + 1) / 2 : ratio),
-      y: size.height * (dy ? (dy + 1) / 2 : ratio),
+      ...options, type, id, dx, dy,
+      x: size.width * (dx ? (dx + 1) / 2 : ratio) + (options.offset?.x ?? 0),
+      y: size.height * (dy ? (dy + 1) / 2 : ratio) + (options.offset?.y ?? 0),
     }
   })
 }
@@ -55,8 +57,8 @@ export function curveGeometry(a: Anchor, b: Anchor) {
 
 export function edgeGeometry(source: Anchor, target: Anchor, selected = false) {
   const { x, y, dx, dy } = target
-  // * The round stroke extends half its width beyond the tip toward the 7px port radius.
-  const offset = 7 + (selected ? 2.5 : 2) / 2
+  // * 圆形线帽向端口多延伸半个线宽。
+  const offset = (target.size ?? 14) / 2 + (selected ? 2.5 : 2) / 2
   const tipX = x + dx * offset
   const tipY = y + dy * offset
   const baseX = tipX + dx * 6

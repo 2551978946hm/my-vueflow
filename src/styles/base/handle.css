@@ -4,25 +4,27 @@
 }
 
 /* * 端口外半径与 edgeGeometry 中的箭头偏移保持一致。 */
-.mvf__handle::after {
-  @apply box-content size-[10px] rounded-full bg-surface;
-  content: '';
+.mvf__port {
+  @apply box-border rounded-full;
+  background: var(--mvf-port-fill);
+  width: var(--mvf-port-size);
+  height: var(--mvf-port-size);
+  pointer-events: none;
   border: 2px solid var(--mvf-handle-color);
 }
-.mvf__handle--source::after { background: var(--mvf-handle-color); }
+.mvf__handle--source { --mvf-port-fill: var(--mvf-handle-color); }
 
-.mvf__handle--start::after,
-.mvf__handle--valid::after,
-.mvf__handle--invalid::after {
+.mvf__handle--start,
+.mvf__handle--valid,
+.mvf__handle--invalid {
+  border-radius: 50%;
   outline: 2px solid var(--mvf-handle-color);
   outline-offset: 2px;
 }
-.mvf__handle--valid::after {
-  border-color: #16a34a;
+.mvf__handle--valid {
   outline-color: #16a34a;
 }
-.mvf__handle--invalid::after {
-  border-color: #dc2626;
+.mvf__handle--invalid {
   outline-color: #dc2626;
   outline-style: dashed;
 }

@@ -7,10 +7,10 @@
 | 用途 | 导出类型 |
 | --- | --- |
 | 坐标与视图 | `Point`、`Rect`、`Viewport`、`FitViewOptions`、`NodeBounds` |
-| 节点与连线 | `FlowNode`、`NodeProps`、`FlowEdge`、`EdgeProps`、`EdgeEndpoint`、`BaseEdgeProps`、`Connection`、`EdgeKey`、`NodePatch`、`EdgePatch` |
+| 节点与连线 | `FlowNode`、`NodeProps`、`FlowEdge`、`EdgeProps`、`EdgeEndpoint`、`BaseEdgeProps`、`Connection`、`EdgeKey`、`NodePatch`、`EdgePatch`、`EdgeOptions`、`EdgeMarker` |
 | 交互 | `NodePress`、`NodeDrag`、`FlowSelection`、`BeforeHook` |
 | 组件 | `FlowOptions`、`MyVueFlowProps`、`MyVueFlowInstance`、`MyVueFlowEvents`、`MyVueFlowSlots`、`MyVueFlowListeners`、`ToolbarProps` |
-| 端口与面板 | `HandleProps`、`HandleType`、`HandlePosition`、`PanelPosition`、`BackgroundVariant`、`BackgroundProps`、`MiniMapProps`、`ControlsProps`、`PanelProps`、`PanelSide`、`PanelSlots`、`PanelToggleProps` |
+| 端口与面板 | `HandleProps`、`HandleOptions`、`ConnectionValidator`、`HandleType`、`HandlePosition`、`PanelPosition`、`BackgroundVariant`、`BackgroundProps`、`MiniMapProps`、`ControlsProps`、`PanelProps`、`PanelSide`、`PanelSlots`、`PanelToggleProps` |
 
 ## TypeScript
 
@@ -56,8 +56,8 @@ function onDragStop({ node }: MyVueFlowEvents['node-drag-stop'][0]) {
 
 | 范围 | 主要类型 |
 | --- | --- |
-| 图数据 | `FlowNode<Data>`、`FlowEdge<Data>`、`Connection`、`EdgeKey`、`NodePatch`、`EdgePatch` |
-| 组件与插槽 | `MyVueFlowProps`、`NodeProps<Data>`、`HandleProps`、`HandleType`、`HandlePosition`、`MyVueFlowSlots`、`ToolbarProps` |
+| 图数据 | `FlowNode<Data>`、`FlowEdge<Data>`、`Connection`、`EdgeKey`、`NodePatch`、`EdgePatch`、`EdgeOptions`、`EdgeMarker` |
+| 组件与插槽 | `MyVueFlowProps`、`NodeProps<Data>`、`HandleProps`、`HandleOptions`、`ConnectionValidator`、`HandleType`、`HandlePosition`、`MyVueFlowSlots`、`ToolbarProps` |
 | 可选画布组件 | `BackgroundProps`、`BackgroundVariant`、`MiniMapProps`、`ControlsProps`、`PanelProps`、`PanelSide`、`PanelSlots`、`PanelToggleProps`、`PanelPosition` |
 | 事件与钩子 | `MyVueFlowEvents`（事件名到参数元组）、`MyVueFlowListeners`、`NodePress`、`NodeDrag`、`FlowSelection`、`BeforeHook<T>` |
 | 坐标与视图 | `Point`、`Rect`、`NodeBounds`、`Viewport`、`FitViewOptions` |

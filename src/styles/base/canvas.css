@@ -1,4 +1,7 @@
 .mvf {
+  --mvf-reconnect-visibility: hidden;
+  --mvf-port-fill: var(--mvf-surface);
+  --mvf-port-size: 14px;
   --mvf-node-cursor: default;
   --mvf-edge-cursor: default;
   --mvf-handle-cursor: var(--mvf-node-cursor);

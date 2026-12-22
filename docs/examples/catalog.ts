@@ -2,6 +2,7 @@ export const examples = {
   basic: '基础流程图',
   'custom-node': '自定义节点',
   handles: '自定义连接点',
+  connections: '连线编辑',
   'custom-edge': '自定义连线',
   labels: '连线标签',
   bounds: '节点边界',

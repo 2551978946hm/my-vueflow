@@ -61,7 +61,7 @@ export function useCanvasGestures(state: FlowState, selection: Selection) {
   }
 
   function pressCanvas(event: PointerEvent) {
-    if (!canStart(event)) return
+    if (!canStart(event) || (event.target as Element | null)?.closest?.('.nopan')) return
     canvas.value?.focus({ preventScroll: true })
     suppressClick.value = placing.value
     if (canMarquee.value && event.shiftKey && !placing.value) {

@@ -20,6 +20,7 @@ const props = withDefaults(defineProps<FlowOptions>(), {
   nodeTypes: () => ({}),
   autoPanOnNodeDrag: true,
   nodesDraggable: true,
+  edgesReconnectable: true,
   nodesConnectable: true,
   elementsSelectable: true,
   minZoom: 0.5,
@@ -42,13 +43,13 @@ function nodeStyle(node: FlowNode) {
 const state = useFlowState(props, nodes, edges, emit)
 const {
   nodeSize, customRenderer, vMeasure, canvas, byId, canWrite, placing, busy, canSelect, canDrag, canConnect, suppressClick,
-  panStart, activePointer, pan, zoom, visibleArea, limits, viewApi,
+  panStart, pan, zoom, visibleArea, limits, viewApi,
 } = state
 const { fitView, resetView } = viewApi
 
 const selection = useSelection(state)
 const { selectedNodes, selectedEdges, selectEdge, canDelete, deleteSelection, removeItems } = selection
-const { press, recordPress, moveNode, endDrag } = useNodeDrag(state, selection)
+const { press, dragging, recordPress, moveNode, endDrag } = useNodeDrag(state, selection)
 const {
   pressCanvas, canvasClick, movePan, moveMarquee, endCanvasGesture, box,
 } = useCanvasGestures(state, selection)
@@ -56,7 +57,7 @@ const {
 const layout = useEdgeLayout(state, selectedEdges)
 const { registry, ports, edgeKey, lines, labeledLines } = layout
 const {
-  preview, connectionState, editEdge, replaceEdge, saveConnection,
+  preview, reconnectable, startReconnect, connectionState, editEdge, replaceEdge, saveConnection,
   startConnection, moveConnection, finishConnection, cancelConnection,
 } = useConnections(state, selection, layout)
 
@@ -93,7 +94,7 @@ provide(flowKey, { nodes, nodeSize, selectedNodes, pan, zoom, visibleArea, busy,
     <div class="mvf__viewport" :style="{ transform: `translate(${pan.x}px, ${pan.y}px) scale(${zoom})` }">
       <!-- * 独立 SVG 允许单条连线跨过节点层，选中时保留原来的事件目标和自定义组件实例。 -->
       <svg
-        v-for="{ id, renderer, props: line } in lines" :key="id"
+        v-for="{ id, renderer, options, markers, controls, props: line } in lines" :key="id"
         class="mvf__edges"
         :class="{ 'mvf__edges--raised': line.selected }"
         :aria-label="line.edge.label || '节点连线'"
@@ -106,7 +107,31 @@ provide(flowKey, { nodes, nodeSize, selectedNodes, pan, zoom, visibleArea, busy,
           @dblclick.stop="editEdge(line.edge)"
         >
           <component v-if="renderer" :is="renderer" v-bind="line" />
-          <BaseEdge v-else :path="line.path" />
+          <template v-else>
+            <BaseEdge :path="line.path" :stroke="options.stroke" :stroke-width="options.strokeWidth"
+              :stroke-dasharray="options.strokeDasharray" />
+            <path v-for="marker in markers" :key="marker.path" :d="marker.path"
+              :stroke="marker.color ?? options.stroke" :stroke-width="options.strokeWidth"
+              :fill="marker.closed ? marker.color ?? options.stroke ?? 'currentColor' : 'none'" />
+          </template>
+          <template v-for="end in controls" :key="end.type">
+            <circle
+              v-if="reconnectable(line.edge, end.type)"
+              class="mvf__reconnect"
+              :class="{ 'mvf__reconnect--visible': line.selected }"
+              :data-mvf-end="end.type"
+              :cx="end.x"
+              :cy="end.y"
+              r="6"
+              @pointerdown.stop="startReconnect(line.edge, end.type, $event)"
+              @pointermove="moveConnection"
+              @pointerup="finishConnection"
+              @pointercancel="cancelConnection"
+              @lostpointercapture="cancelConnection"
+              @click.stop
+              @dblclick.stop
+            />
+          </template>
         </g>
       </svg>
       <svg v-if="box || preview" class="mvf__edges" aria-hidden="true">
@@ -131,7 +156,7 @@ provide(flowKey, { nodes, nodeSize, selectedNodes, pan, zoom, visibleArea, busy,
         class="mvf__node"
         :class="{
           'mvf__node--selected': selectedNodes.has(node.id),
-          'mvf__node--dragging': press?.nodeId === node.id && activePointer !== null,
+          'mvf__node--dragging': dragging && press?.nodeId === node.id,
         }"
         :style="nodeStyle(node)"
         @click="!suppressClick && emit('node-click', node, $event)"
@@ -158,7 +183,13 @@ provide(flowKey, { nodes, nodeSize, selectedNodes, pan, zoom, visibleArea, busy,
           :key="JSON.stringify([port.type, port.id])"
           class="mvf__handle"
           :class="[`mvf__handle--${port.type}`, connectionState(node.id, port)]"
-          :style="{ left: port.x + 'px', top: port.y + 'px' }"
+          :style="{
+            left: port.x + 'px', top: port.y + 'px',
+            '--mvf-port-size': port.size ? port.size + 'px' : undefined,
+            minWidth: port.size ? port.size + 'px' : undefined,
+            minHeight: port.size ? port.size + 'px' : undefined,
+          }"
+          :data-mvf-output="port.type === 'source' ? node.id : undefined"
           :data-mvf-input="port.type === 'target' ? node.id : undefined"
           :data-mvf-handle="port.id"
           :title="(port.type === 'source' ? '输出' : '输入') + (port.id ? ' · ' + port.id : '')"
@@ -169,7 +200,7 @@ provide(flowKey, { nodes, nodeSize, selectedNodes, pan, zoom, visibleArea, busy,
           @pointerup="finishConnection"
           @pointercancel="cancelConnection"
           @lostpointercapture="cancelConnection"
-        ></span>
+        ><span class="mvf__port" :style="port.style" /></span>
       </div>
     </div>
     <slot />

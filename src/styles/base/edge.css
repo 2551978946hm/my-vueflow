@@ -28,4 +28,12 @@
 .mvf__edge-label {
   @apply flow-centered pointer-events-auto max-w-[160px] select-none truncate;
 }
+.mvf__reconnect {
+  cursor: crosshair;
+  fill: var(--mvf-background);
+  stroke: currentColor;
+  visibility: var(--mvf-reconnect-visibility);
+}
+.mvf__edge:hover { --mvf-reconnect-visibility: visible; }
+.mvf__reconnect--visible { visibility: visible; }
 .mvf__preview { stroke-dasharray: 5 4; }

@@ -119,3 +119,118 @@ test('selection raises only the chosen edge and its label without replacing the 
   assert.equal(label.props.class, 'mvf__edge-label')
   assert.match(second.parent!.props.class!, /mvf__edges--raised/)
 })
+
+test('reconnect supports either end, keeps identity and data, and cancels without removing the edge', async t => {
+  browserMocks.ResizeObserver = class { observe() {} disconnect() {} }
+  const root = element('root')
+  const nodes = ['a', 'b', 'c'].map((id, i) => ({ id, x: i * 200, y: 0 }))
+  const edges = ref<FlowEdge[]>([{ id: 'link', source: 'a', target: 'b', data: { id: 5 }, label: 'one', selected: true, reconnectable: 'target' }])
+  const events: string[] = []
+  const app = renderer.createApp({ render: () => h(MyVueFlow, {
+    nodes, edges: edges.value, edgesReconnectable: false,
+    'onUpdate:edges': value => { edges.value = value },
+    onReconnectStart: (_, end) => events.push(end),
+    onReconnect: (prev, next) => events.push(prev.id + '-' + next.id),
+    onReconnectEnd: (_, result) => events.push(result ? 'saved' : 'cancel'),
+  }) })
+  app.mount(root)
+  t.after(() => { app.unmount(); delete browserMocks.ResizeObserver; delete browserMocks.document })
+  await nextTick()
+  const canvas = tree(root).find(el => el.tag === 'section')!
+  browserMocks.document = { elementFromPoint: () => ({ closest: (s: string) => s === '[data-mvf-canvas]' ? canvas : null }) }
+  const control = (end: string) => tree(root).find(el => el.props['data-mvf-end'] === end)
+  async function drag(end: string, x: number, cancel = false) {
+    const target = control(end)!
+    const event = { currentTarget: target, pointerId: 1, isPrimary: true, button: 0, clientX: x, clientY: 26, stopPropagation() {} }
+    target.props.onPointerdown(event)
+    target.props.onPointermove(event)
+    await nextTick()
+    if (cancel) target.props.onPointercancel(event)
+    else target.props.onPointerup(event)
+    await nextTick()
+  }
+  assert.equal(control('source'), undefined)
+  const original = edges.value[0]
+  await drag('target', 400, true)
+  await drag('target', 0)
+  assert.equal(edges.value[0], original)
+  await drag('target', 400)
+  assert.deepEqual(edges.value, [{ ...original, target: 'c' }])
+  edges.value[0].reconnectable = 'source'
+  await nextTick()
+  await drag('source', 298)
+  assert.equal(edges.value[0].source, 'b')
+  assert.deepEqual(events, ['target', 'cancel', 'target', 'cancel', 'target', 'link-link', 'saved', 'source', 'link-link', 'saved'])
+})
+
+test('edge defaults, markers, routes, controlled selection and deletion protection', async t => {
+  browserMocks.ResizeObserver = class { observe() {} disconnect() {} }
+  const root = element('root')
+  const flow = ref<MyVueFlowInstance>()
+  const nodes = ['a', 'b', 'c'].map((id, i) => ({ id, x: i * 200, y: i * 80 }))
+  const edges = ref<FlowEdge[]>([
+    { id: 'a', source: 'a', target: 'b', type: 'straight', selected: true, deletable: false, markerEnd: null },
+    { id: 'b', source: 'b', target: 'c', type: 'step', selectable: false, stroke: 'red' },
+    { id: 'c', source: 'a', target: 'c', selected: true, markerStart: { type: 'arrowclosed', color: 'green' } },
+  ])
+  const app = renderer.createApp({ render: () => h(MyVueFlow, {
+    ref: flow, nodes, edges: edges.value, 'onUpdate:edges': value => { edges.value = value },
+    defaultEdgeOptions: { type: 'smoothstep', stroke: 'blue', strokeWidth: 3, strokeDasharray: '4 2' },
+  }) })
+  app.mount(root)
+  t.after(() => { app.unmount(); delete browserMocks.ResizeObserver })
+  await nextTick()
+  const groups = () => tree(root).filter(el => el.tag === 'g')
+  const paths = groups().map(g => tree(g).filter(el => el.tag === 'path'))
+  assert.deepEqual(paths.map(items => items.length), [2, 3, 4])
+  assert.equal(paths[0][0].props.stroke, 'blue')
+  assert.equal(paths[1][0].props.stroke, 'red')
+  assert.equal(paths[1][0].props['stroke-dasharray'], '4 2')
+  assert.equal(paths[2][2].props.fill, 'green')
+  assert.equal(paths[0][0].props.d.split(' L ').length, 2)
+  assert.match(paths[1][0].props.d, / L .* L /)
+  assert.match(paths[2][0].props.d, / Q /)
+  for (const [visible, hit] of paths) assert.equal(visible.props.d, hit.props.d)
+  const pointer = { button: 0, isPrimary: true }
+  groups()[1].props.onPointerdown(pointer)
+  await nextTick()
+  assert.doesNotMatch(groups()[1].props.class!, /selected/)
+  edges.value[0].selected = false
+  await nextTick()
+  assert.doesNotMatch(groups()[0].props.class!, /selected/)
+  groups()[0].props.onPointerdown({ ...pointer, ctrlKey: true })
+  await nextTick()
+  assert.equal(edges.value[0].selected, true)
+  tree(root).find(el => el.tag === 'section')!.props.onKeydown({ key: 'Delete', preventDefault() {} })
+  await nextTick()
+  assert.deepEqual(edges.value.map(e => e.id), ['a', 'b'])
+  assert.equal(await flow.value!.removeEdge('a'), false)
+  assert.equal(await flow.value!.removeNode('a'), true)
+  assert.deepEqual(edges.value.map(e => e.id), ['b'])
+})
+
+test('step paths leave and enter all sixteen side combinations along the port normals', async t => {
+  browserMocks.ResizeObserver = class { observe() {} disconnect() {} }
+  const root = element('root')
+  const sides = ['left', 'right', 'top', 'bottom'] as const
+  const directions = { left: [-1, 0], right: [1, 0], top: [0, -1], bottom: [0, 1] }
+  const pairs = sides.flatMap(sourcePosition => sides.map(targetPosition => ({ sourcePosition, targetPosition })))
+  const app = renderer.createApp(MyVueFlow, {
+    nodes: pairs.flatMap(({ sourcePosition, targetPosition }, i) => [
+      { id: 's' + i, x: 0, y: 0, sourcePosition }, { id: 't' + i, x: 330, y: 210, targetPosition },
+    ]),
+    edges: pairs.map((_, i) => ({ source: 's' + i, target: 't' + i, type: 'step' })),
+  })
+  app.mount(root)
+  t.after(() => { app.unmount(); delete browserMocks.ResizeObserver })
+  await nextTick()
+  const paths = tree(root).filter(el => el.props.class === 'mvf__edge-path')
+  assert.equal(paths.length, 16)
+  paths.forEach(({ props }, i) => {
+    const points = props.d.slice(2).split(' L ').map(pair => pair.split(' ').map(Number))
+    const direction = (a: number[], b: number[]) => a.map((v, j) => Math.sign(b[j] - v))
+    assert.deepEqual(direction(points[0], points[1]), directions[pairs[i].sourcePosition])
+    assert.deepEqual(direction(points.at(-1)!, points.at(-2)!), directions[pairs[i].targetPosition])
+    for (let j = 1; j < points.length; j++) assert.ok(direction(points[j - 1], points[j]).includes(0))
+  })
+})
