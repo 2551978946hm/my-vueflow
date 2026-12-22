@@ -4,7 +4,14 @@
   --mvf-node-cursor: default;
   --mvf-edge-cursor: default;
   --mvf-handle-cursor: var(--mvf-node-cursor);
-  @apply relative isolate h-[320px] cursor-grab touch-none overflow-hidden;
+  @apply relative isolate box-border h-full w-full cursor-grab touch-none overflow-hidden;
+}
+/* * 父级高度不确定时百分比高度退回 auto，由普通流占位撑开画布。 */
+.mvf::before {
+  content: '';
+  display: block;
+  height: 318px;
+  pointer-events: none;
 }
 .mvf--selectable {
   --mvf-edge-cursor: pointer;

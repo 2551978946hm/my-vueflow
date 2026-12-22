@@ -6,7 +6,7 @@
 
 | 用途 | 导出类型 |
 | --- | --- |
-| 坐标与视图 | `Point`、`Rect`、`Viewport`、`FitViewOptions`、`NodeBounds` |
+| 坐标与视图 | `Point`、`Rect`、`Viewport`、`FitViewOptions`、`FitBoundsOptions`、`BoundsOptions`、`NodeBounds`、`SnapGrid`、`CoordinateExtent` |
 | 节点与连线 | `FlowNode`、`NodeProps`、`FlowEdge`、`EdgeProps`、`EdgeEndpoint`、`BaseEdgeProps`、`Connection`、`EdgeKey`、`NodePatch`、`EdgePatch`、`EdgeOptions`、`EdgeMarker` |
 | 交互 | `NodePress`、`NodeDrag`、`FlowSelection`、`BeforeHook` |
 | 组件 | `FlowOptions`、`MyVueFlowProps`、`MyVueFlowInstance`、`MyVueFlowEvents`、`MyVueFlowSlots`、`MyVueFlowListeners`、`ToolbarProps` |

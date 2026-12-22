@@ -42,6 +42,40 @@
 
 <PlaygroundLink example="basic" />
 
+## 画布与视口
+
+[试用画布操作](../examples/pane.md) · [定位与适应视图](./methods.md)
+
+画布填满父容器。父容器没有确定高度时，画布默认高 320px。容器尺寸变化后，小地图和可见范围同步更新，已有视图不会反复自动适应。
+
+| 属性 | 默认值 | 操作 |
+| --- | --- | --- |
+| `snapToGrid`、`snapGrid` | `false`、`[16, 16]` | 按横纵步长吸附节点左上角，单位为画布坐标。多选拖动按抓取的节点吸附，其他节点保持相对位置。节点边界优先 |
+| `panOnDrag` | `true` | 默认左键平移。可关闭或传鼠标按键数组，如 `[1, 2]` 表示中键和右键 |
+| `selectionOnDrag` | `false` | 开启后左键直接框选。Shift 拖动也可框选，空格加左键临时平移 |
+| `paneDragThreshold` | `1` | 移动距离超过指定屏幕像素才平移或框选 |
+| `defaultViewport` | `{ x: 0, y: 0, zoom: 1 }` | 仅初始化时读取。开启 `fitView` 后首次测量完成会按节点范围定位 |
+| `viewport` | 未设置 | 受控视口，优先于首次适应和初始值。手势和方法通过 `viewport-change` 请求变更，父组件回写后生效，外部传值不会重复发事件 |
+| `translateExtent` | 不限 | 以画布坐标传入 `[[左, 上], [右, 下]]`。约束手动和自动平移、滚轮及 API 定位。范围小于视野时在对应轴居中 |
+| `zoomOnScroll` | `true` | 滚轮以指针为中心缩放 |
+| `panOnScroll` | `false` | 普通滚轮优先平移，按缩放激活键时改为缩放 |
+| `panOnScrollMode`、`panOnScrollSpeed` | `'free'`、`0.5` | 可选 `horizontal` 或 `vertical` 限制方向，速度为滚动距离的倍数 |
+| `zoomActivationKeyCode` | `['Control', 'Meta']` | 键名、键码或数组，按住时强制滚轮缩放。传 `null` 禁用 |
+| `preventScrolling` | `true` | 设为 false 允许浏览器滚动页面。若想完全交还页面，同时关闭两个滚轮操作并禁用缩放激活键 |
+
+```vue
+<MyVueFlow
+  v-model:nodes="nodes" v-model:edges="edges"
+  :viewport="viewport" @viewport-change="viewport = $event"
+  snap-to-grid :snap-grid="[20, 16]" selection-on-drag
+  :pan-on-drag="[1, 2]" :translate-extent="[[-500, -400], [1100, 700]]"
+>
+  <Background variant="lines" />
+</MyVueFlow>
+```
+
+吸附不依赖背景。放置节点时先将指针位置换算为节点左上角再吸附。从外部拖入时可用 `screenToFlowPosition` 获取吸附后的落点。端口命中、框选和画布点击仍使用精确坐标。
+
 ## 节点拖动与端口
 
 在节点上设置 `dragHandle: '.title'` 可限定从标题栏开始拖动。指针移动距离超过 `nodeDragThreshold` 才开始拖动，按屏幕像素计算，不受画布缩放影响。设为 0 时一有位移即可拖动。
@@ -248,6 +282,6 @@ const edges = ref([{ source: 'a', target: 'b' }])
 ```
 
 - 全局 `minZoom` 和 `maxZoom` 默认为 0.5 和 2，分别表示 50% 和 200%。请使用正数，最小值应小于或等于最大值。两者冲突时优先满足最小值。
-- `fitView()` 根据全部节点的外框居中。每侧默认留白 40 个屏幕像素，默认最多放大到 100%。单次调用的选项覆盖 `fitViewOptions` 中的同名配置。
+- `fitView()` 默认根据可见节点的外框居中。每侧默认留白 40 个屏幕像素，默认最多放大到 100%。单次调用的选项覆盖 `fitViewOptions` 中的同名配置。
 - 全局缩放范围始终生效。若缩到下限仍放不下，节点整体保持居中，边缘节点可能超出画布，可平移查看或调低 `minZoom`。
 - `resetView()` 将平移归零，缩放恢复到范围内最接近 100% 的值。脚本中可调用 `flow.value.fitView()` 和 `flow.value.resetView()`。

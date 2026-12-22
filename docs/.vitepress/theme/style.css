@@ -67,6 +67,7 @@
 .sample { margin: 24px 0; border: 1px solid var(--vp-c-divider); border-radius: 14px; overflow: hidden; }
 .sample-preview { min-height: 320px; font-size: 14px; }
 .sample-preview .mvf { border: 0; border-radius: 0; }
+.sample-preview .mvf::before { height: 320px; }
 .sample-tools { display: flex; flex-wrap: wrap; justify-content: flex-end; padding: 10px; gap: 4px; align-items: center; border-top: 1px solid var(--vp-c-divider); font-size: 13px; }
 .sample-tools span { margin-right: auto; color: var(--vp-c-text-2); }
 .sample-tools button,.sample-preview > button { padding: 4px 10px; color: var(--vp-c-brand-1); border-radius: 7px; font-weight: 500; }

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { provide } from 'vue'
+import { computed, provide } from 'vue'
 import { flowKey } from './panels/flowContext.js'
 import { nodeWidth, nodeHeight } from './core/geometry.js'
 import BaseEdge from './edges/BaseEdge.vue'
@@ -19,6 +19,9 @@ const edges = defineModel<FlowEdge[]>('edges', { required: true })
 const props = withDefaults(defineProps<FlowOptions>(), {
   nodeTypes: () => ({}),
   autoPanOnNodeDrag: true,
+  panOnDrag: true,
+  zoomOnScroll: true,
+  preventScrolling: true,
   nodesDraggable: true,
   edgesReconnectable: true,
   nodesConnectable: true,
@@ -43,7 +46,7 @@ function nodeStyle(node: FlowNode) {
 const state = useFlowState(props, nodes, edges, emit)
 const {
   nodeSize, customRenderer, vMeasure, canvas, byId, canWrite, placing, busy, canSelect, canDrag, canConnect, suppressClick,
-  panStart, pan, zoom, visibleArea, limits, viewApi,
+  grid, panStart, pan, zoom, visibleArea, limits, viewApi,
 } = state
 const { fitView, resetView } = viewApi
 
@@ -66,7 +69,8 @@ const graphApi = useGraphApi({
 })
 defineExpose({ ...graphApi, ...viewApi } satisfies MyVueFlowInstance)
 
-provide(flowKey, { nodes, nodeSize, selectedNodes, pan, zoom, visibleArea, busy, limits, viewApi })
+const visibleNodes = computed(() => nodes.value.filter(node => !node.hidden))
+provide(flowKey, { grid, nodes: visibleNodes, nodeSize, selectedNodes, pan, zoom, visibleArea, busy, limits, viewApi })
 </script>
 
 <template>
@@ -83,6 +87,7 @@ provide(flowKey, { nodes, nodeSize, selectedNodes, pan, zoom, visibleArea, busy,
       'mvf--selectable': elementsSelectable,
     }"
     aria-label="节点画布"
+    @contextmenu.self="Array.isArray(panOnDrag) && panOnDrag.includes(2) && $event.preventDefault()"
     @pointerdown.self="pressCanvas"
     @click.self="canvasClick('canvas-click', $event)"
     @dblclick.self="canvasClick('canvas-dblclick', $event)"
@@ -149,7 +154,7 @@ provide(flowKey, { nodes, nodeSize, selectedNodes, pan, zoom, visibleArea, busy,
         @dblclick.stop="editEdge(line.edge)"
       >{{ line.edge.label }}</span>
       <div
-        v-for="node in nodes"
+        v-for="node in visibleNodes"
         :key="node.id"
         v-measure="customRenderer(node) ? node.id : undefined"
         class="mvf__node"

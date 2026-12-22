@@ -139,3 +139,19 @@ test('custom panel styles and toggle slot support external control', async t => 
   assert.equal(find('button'), undefined)
   assert.equal(content.props.style.display, 'grid')
 })
+
+test('grid tracks the snapped world origin and unequal steps after zooming and panning', async t => {
+  browserMocks.ResizeObserver = class { observe() {} disconnect() {} }
+  const root = element('root')
+  const app = renderer.createApp({ render: () => h(MyVueFlow, {
+    nodes: [], edges: [], snapToGrid: true, snapGrid: [20, 16], defaultViewport: { x: -7, y: 11, zoom: 1.5 },
+  }, { default: () => h(Background) }) })
+  app.mount(root)
+  t.after(() => { app.unmount(); delete browserMocks.ResizeObserver })
+  await nextTick()
+  const pattern = tree(root).find(el => el.tag === 'pattern')!.props
+  const dot = tree(root).find(el => el.tag === 'circle')!.props
+  assert.deepEqual([pattern.width, pattern.height], [30, 24])
+  assert.equal(Number(pattern.x) + Number(dot.cx), -7)
+  assert.equal(Number(pattern.y) + Number(dot.cy), 11)
+})

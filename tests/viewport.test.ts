@@ -829,3 +829,168 @@ test('only a matching drag handle starts a drag and nodrag wins inside it', asyn
     assert.equal(props.nodes[0].x, area === 'title' ? 22 : 10)
   }
 })
+
+test('snap uses world coordinates for drops, centered placement and group drag without a background', async t => {
+  const places: Point[] = []
+  const { flow, props, select, drag, root, event } = dragFixture(t, {
+    snapToGrid: true, snapGrid: [20, 16], onPlace: point => places.push(point),
+  })
+  flow.setViewport({ x: 10, y: 8, zoom: 2 })
+  assert.deepEqual(flow.screenToFlowPosition({ x: -65, y: 48 }), { x: -40, y: 16 })
+  assert.deepEqual(flow.screenToFlowPosition({ x: 30, y: 48 }, { snapToGrid: false }), { x: 10, y: 20 })
+  select(0)
+  select(1)
+  const result = await drag(48, 18)
+  assert.deepEqual(result, [[40, 32], [170, 102]])
+  props.placingNode = true
+  await nextTick()
+  const canvas = tree(root).find(el => el.tag === 'section')!
+  canvas.props.onPointerdown({ ...event, target: canvas, currentTarget: canvas, clientX: 190, clientY: 120 })
+  assert.deepEqual(places, [{ x: 40, y: 32 }])
+})
+
+test('pane threshold separates click from selection and configured buttons pan independently', async t => {
+  const clicks: Point[] = []
+  const { root, event, flow, item } = dragFixture(t, {
+    selectionOnDrag: true, panOnDrag: [2], paneDragThreshold: 5, onCanvasClick: p => clicks.push(p),
+  })
+  const canvas = tree(root).find(el => el.tag === 'section')!
+  const drag = (button: number, x: number, y: number) => {
+    const start = { ...event, button, target: canvas, currentTarget: canvas, preventDefault() {} }
+    const end = { ...start, clientX: x, clientY: y, type: 'pointerup' }
+    canvas.props.onPointerdown(start)
+    canvas.props.onPointermove(end)
+    canvas.props.onPointerup(end)
+    if (!button) canvas.props.onClick(end)
+  }
+  drag(0, 3, 4)
+  drag(0, 120, 80)
+  await nextTick()
+  assert.deepEqual(clicks, [{ x: 3, y: 4 }])
+  assert.match(item(0).props.class!, /--selected/)
+  drag(1, 40, 10)
+  drag(2, 3, 4)
+  assert.equal(flow.getViewport().x, 0)
+  drag(2, 50, 20)
+  assert.deepEqual(flow.getViewport(), { x: 50, y: 20, zoom: 1 })
+})
+
+test('controlled viewport takes precedence over initial fit and emits requests without echo', async t => {
+  const changes: Viewport[] = []
+  const initial = { x: -10, y: 70, zoom: 1.25 }
+  const { flow, resize, props } = mount(t, {
+    nodes: [{ id: 'a', x: 0, y: 0 }], fitView: true,
+    defaultViewport: { x: 1, y: 2, zoom: 2 }, viewport: initial,
+    onViewportChange: view => changes.push(view),
+  })
+  resize(600, 400)
+  await nextTick()
+  assert.deepEqual(flow.getViewport(), initial)
+  flow.panBy(20, -20)
+  await nextTick()
+  assert.deepEqual(flow.getViewport(), initial)
+  assert.deepEqual(changes, [{ x: 10, y: 50, zoom: 1.25 }])
+  props.viewport = changes[0]
+  await nextTick()
+  assert.deepEqual(flow.getViewport(), changes[0])
+  assert.equal(changes.length, 1)
+})
+
+test('world extent limits initial viewport, API, wheel and resize and centers a smaller world', async t => {
+  const { flow, resize, root, props } = mount(t, {
+    defaultViewport: { x: -40, y: -10, zoom: 1 }, translateExtent: [[0, 0], [600, 400]],
+  })
+  resize(400, 300)
+  assert.deepEqual(flow.getViewport(), { x: -40, y: -10, zoom: 1 })
+  flow.panBy(-800, 50)
+  assert.deepEqual(flow.getViewport(), { x: -200, y: 0, zoom: 1 })
+  const canvas = tree(root).find(el => el.tag === 'section')!
+  wheel(canvas, { deltaY: 500 })
+  assert.deepEqual(flow.getViewport(), { x: 50, y: 50, zoom: 0.5 })
+  resize(800, 600)
+  assert.deepEqual(flow.getViewport(), { x: 250, y: 200, zoom: 0.5 })
+  props.translateExtent = undefined
+  await nextTick()
+  flow.resetView()
+  assert.deepEqual(flow.getViewport(), { x: 0, y: 0, zoom: 1 })
+})
+
+test('wheel mode, speed, activation modifier and returning scroll to the page', async t => {
+  const { flow, props, root } = mount(t, {
+    panOnScroll: true, panOnScrollSpeed: 2, panOnScrollMode: 'horizontal', zoomActivationKeyCode: 'Alt',
+  })
+  const canvas = tree(root).find(el => el.tag === 'section')!
+  wheel(canvas, { deltaY: 8 })
+  assert.deepEqual(flow.getViewport(), { x: -16, y: 0, zoom: 1 })
+  props.panOnScrollMode = 'vertical'
+  await nextTick()
+  wheel(canvas, { deltaY: 2, deltaX: 5, deltaMode: 1 })
+  assert.deepEqual(flow.getViewport(), { x: -16, y: -64, zoom: 1 })
+  wheel(canvas, { deltaY: -500, altKey: true })
+  assert.equal(flow.getViewport().zoom, 2)
+  props.panOnScroll = props.zoomOnScroll = props.preventScrolling = false
+  await nextTick()
+  const event = Object.assign(new Event('wheel', { cancelable: true }), { deltaY: 500 })
+  canvas.dispatchEvent(event)
+  assert.equal(event.defaultPrevented, false)
+  assert.equal(flow.getViewport().zoom, 2)
+})
+
+test('fit supports subsets, hidden nodes, per-side padding and a per-call zoom floor', async t => {
+  const { flow, resize, root } = mount(t, {
+    nodes: [{ id: 'a', x: 0, y: 0 }, { id: 'b', x: 302, y: 148 }, { id: 'c', x: 902, y: 0, hidden: true }],
+    edges: [{ source: 'a', target: 'c' }],
+  })
+  resize(600, 400)
+  await nextTick()
+  assert.equal(tree(root).some(el => el.props.class === 'mvf__edge'), false)
+  assert.equal(flow.getNodesBounds()?.width, 400)
+  assert.equal(flow.getNodesBounds(['missing']), null)
+  assert.equal(flow.getNodesBounds([{ id: 'c' }], { includeHiddenNodes: true })?.x, 902)
+  assert.equal(flow.fitView({ nodes: ['c'] }), false)
+  assert.ok(flow.fitView({ nodes: ['a', 'b'], padding: { left: 120, right: 80, top: 40 } }))
+  assert.deepEqual(flow.getViewport(), { x: 120, y: 120, zoom: 1 })
+  assert.ok(flow.fitView({ includeHiddenNodes: true, minZoom: 0.8 }))
+  assert.equal(flow.getViewport().zoom, 0.8)
+  assert.ok(flow.fitBounds({ x: 100, y: 200, width: 200, height: 100 }, { maxZoom: 2 }))
+  assert.deepEqual(flow.getViewport(), { x: -100, y: -300, zoom: 2 })
+})
+
+test('auto pan stops at translateExtent without drifting away from the dragged pointer', async t => {
+  let frame: FrameRequestCallback | undefined
+  browserMocks.requestAnimationFrame = (callback: FrameRequestCallback) => { frame = callback; return 1 }
+  browserMocks.cancelAnimationFrame = () => { frame = undefined }
+  t.after(() => { delete browserMocks.requestAnimationFrame; delete browserMocks.cancelAnimationFrame })
+  const { root, props, item, event, flow } = dragFixture(t, { translateExtent: [[0, 0], [405, 300]] })
+  const canvas = tree(root).find(el => el.tag === 'section')!
+  canvas.getBoundingClientRect = () => ({ left: 0, top: 0, width: 400, height: 300 })
+  const node = item(0)
+  node.props.onPointerdown({ ...event, currentTarget: node, clientX: 15, clientY: 50 })
+  node.props.onPointermove({ ...event, clientX: 405, clientY: 50 })
+  frame!(100)
+  await nextTick()
+  assert.equal(flow.getViewport().x, -5)
+  assert.equal(props.nodes[0].x, 405)
+  const last = frame!
+  frame = undefined
+  last(116)
+  await nextTick()
+  assert.equal(frame, undefined)
+  assert.equal(props.nodes[0].x, 405)
+  node.props.onPointerup({ ...event, type: 'pointerup' })
+})
+
+test('initial fit overrides default viewport and waits only for the requested nodes', async t => {
+  const { flow, resize, props } = mount(t, {
+    nodes: [{ id: 'other', x: 100, y: 0 }], defaultViewport: { x: -30, y: 20, zoom: 2 },
+    fitView: true, fitViewOptions: { nodes: ['one'] },
+  })
+  resize(400, 300)
+  await nextTick()
+  assert.equal(flow.getViewport().zoom, 2)
+  props.nodes.push({ id: 'one', x: 0, y: 0 })
+  await nextTick()
+  assert.deepEqual(flow.getViewport(), { x: 151, y: 124, zoom: 1 })
+  resize(300, 250)
+  assert.deepEqual(flow.getViewport(), { x: 151, y: 124, zoom: 1 })
+})
