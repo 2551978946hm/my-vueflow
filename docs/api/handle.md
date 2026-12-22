@@ -22,9 +22,9 @@ defineProps({ node: Object, data: Object, selected: Boolean })
 </template>
 ```
 
-| 必填属性 | 用途 |
+| 属性 | 用途 |
 | --- | --- |
-| `id` | 节点内唯一且稳定的非空字符串，供连线引用 |
+| `id` | 同类型只有一个端口时可省略，多个时须提供稳定且唯一的非空字符串 |
 | `type` | `source` 为输出（实心），`target` 为输入（空心） |
 | `position` | `top`、`right`、`bottom` 或 `left`，同侧多个端口按注册顺序等距排列 |
 
@@ -47,7 +47,7 @@ const edges = ref([
 
 ## 端口权限和位置
 
-从输入端拖向输出端也能连线，保存和校验始终按照输出 → 输入排列节点与端口 ID。以下可选参数用于单个 Handle。
+默认严格模式下，从输入端拖向输出端也能连线，保存和校验始终按照输出 → 输入排列节点与端口 ID。以下可选参数用于单个 Handle。
 
 | 参数 | 用途 |
 | --- | --- |
@@ -64,6 +64,26 @@ const edges = ref([
 
 从输出端口拖出连线，靠近输入端口时，预览线会吸附到端口中心。默认半径为 20 个画布单位，放大到 2 倍后对应屏幕上的 40 像素。可在 `MyVueFlow` 上设置 `:connection-radius="30"` 调整范围，设为 `0` 时仍可直接拖到端口上。
 
-直接命中的相反类型端口优先，否则选取范围内最近的相反类型端口。绿色实线圈表示可以松手尝试连接。自连接、重复连线和禁用连接的端口显示红色虚线圈，预览线继续跟随指针。松手后仍需通过 [beforeConnect](./events.md) 校验。
+直接命中的相反类型端口优先，否则选取范围内最近的相反类型端口。绿色实线圈表示可以松手尝试连接。默认情况下，自连接、重复连线和禁用连接的端口显示红色虚线圈，预览线继续跟随指针。松手后仍需通过 [beforeConnect](./events.md) 校验。
 
 [试试端口吸附](../examples/handles.md)
+
+## 点击连线与宽松模式
+
+设置 `connectOnClick` 后依次点击两个端口即可连接，点画布空白处取消。分别触发 `click-connect-start`、`click-connect-end`，参数与拖动连接的开始、结束事件相同。点击和拖动共用校验及 `beforeConnect`。手势位移超过 `connectionDragThreshold` 才开始拖线，单位为屏幕像素，开启点击连接时默认 3，否则默认 0。
+
+- `connectionLineType` 使用内置路径类型。`connectionLineStyle` 控制预览样式。`connectionLineComponent` 接收 `from`、`to`、`path`、`status`，渲染 SVG 内容。两端包含位置和方向。状态为 `'valid'`、`'invalid'` 或尚无候选的 `null`。
+- `connectionMode="loose"` 允许两个同类型端口连接。保存时用 `sourceHandleType` 或 `targetHandleType` 记录与边方向不同的端口类型。禁止连回同一个端口。
+- `allowSelfConnections` 允许在同一个节点的不同端口之间连线。`allowDuplicateConnections` 允许重复边。新建重复边时自动分配缺失的 ID，初始数据请提供唯一 ID。更新或删除重复边时请使用 ID。
+
+## 查询和刷新
+
+```ts
+const query = { nodeId: 'review', type: 'source', handleId: 'pass' } as const
+const current = api.getConnections(query)
+const stop = api.onConnectionsChange(query, edges => {
+  canStart.value = edges.length < 2
+})
+```
+
+仅 `nodeId` 必填。可用初始查询结果设置 `canStart`，再将其绑定到端口的 `isConnectableStart`。调用 `stop()` 取消监听。挂载、卸载和响应式偏移变化会自动更新端口。节点外框尺寸未变时，也可在改变端口偏移后调用 `api.updateNodeInternals('review')` 强制重算位置。

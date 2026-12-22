@@ -15,7 +15,7 @@ export default defineComponent({
     offset: Object as PropType<HandleProps['offset']>,
     size: Number,
     style: [String, Object, Array] as PropType<HandleProps['style']>,
-    id: { type: String, required: true, validator: (value: string) => !!value },
+    id: { type: String, validator: (value: string) => !!value },
     type: { type: String as PropType<HandleType>, required: true, validator: (value: string) => ['source', 'target'].includes(value) },
     position: { type: String as PropType<HandlePosition>, required: true, validator: (value: string) => ['top', 'right', 'bottom', 'left'].includes(value) },
   },

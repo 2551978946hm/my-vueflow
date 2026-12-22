@@ -1,4 +1,4 @@
-import type { Component, StyleValue, VNode } from 'vue'
+import type { Component, CSSProperties, StyleValue, VNode } from 'vue'
 
 export interface Point {
   x: number
@@ -27,7 +27,7 @@ export interface HandleOptions {
 }
 
 export interface HandleProps extends HandleOptions {
-  id: string
+  id?: string
   type: HandleType
   position: HandlePosition
 }
@@ -38,6 +38,18 @@ export interface FlowNode<Data = unknown> extends Point {
   label?: string
   data?: Data
   hidden?: boolean
+  class?: string | Record<string, boolean> | string[]
+  style?: CSSProperties
+  width?: number
+  height?: number
+  origin?: readonly [number, number]
+  extent?: CoordinateExtent | 'parent'
+  parentId?: string
+  expandParent?: boolean
+  selected?: boolean
+  zIndex?: number
+  focusable?: boolean
+  ariaLabel?: string
   dragHandle?: string
   sourcePosition?: HandlePosition | null
   targetPosition?: HandlePosition | null
@@ -50,12 +62,21 @@ export interface FlowNode<Data = unknown> extends Point {
 export interface NodeProps<Data = unknown> {
   node: FlowNode<Data>
   data: Data | undefined
+  dragging: boolean
+  width: number
+  height: number
+  draggable: boolean
+  selectable: boolean
+  connectable: boolean
+  deletable: boolean
   selected: boolean
 }
 
 export interface Connection {
   source: string
   target: string
+  sourceHandleType?: HandleType
+  targetHandleType?: HandleType
   sourceHandle?: string
   targetHandle?: string
 }
@@ -67,7 +88,26 @@ export interface EdgeMarker {
   height?: number
 }
 
+export interface PathOptions {
+  curvature?: number
+  offset?: number
+  stepPosition?: number
+  borderRadius?: number
+}
+
 export interface EdgeOptions {
+  hidden?: boolean
+  zIndex?: number
+  animated?: boolean
+  focusable?: boolean
+  ariaLabel?: string
+  interactionWidth?: number
+  reconnectRadius?: number
+  labelStyle?: CSSProperties
+  labelBgStyle?: CSSProperties
+  labelBgPadding?: readonly [number, number]
+  labelBgBorderRadius?: number
+  pathOptions?: PathOptions
   type?: string
   selectable?: boolean
   deletable?: boolean
@@ -105,6 +145,7 @@ export interface EdgeProps<Data = unknown> {
 }
 
 export interface BaseEdgeProps {
+  interactionWidth?: number
   path: string
   stroke?: string
   strokeWidth?: number | string
@@ -129,7 +170,15 @@ export interface BoundsOptions {
   includeHiddenNodes?: boolean
 }
 
-export interface FitBoundsOptions {
+export type ViewportSource = 'gesture' | 'api'
+
+export interface ViewportOptions {
+  duration?: number
+  ease?: (t: number) => number
+  interpolate?: 'smooth' | 'linear'
+}
+
+export interface FitBoundsOptions extends ViewportOptions {
   padding?: number | Partial<Record<PanelSide, number>>
   minZoom?: number
   maxZoom?: number
@@ -155,7 +204,37 @@ export interface NodeDrag {
 
 export type BeforeHook<T> = (payload: T) => boolean | Promise<boolean>
 
+export interface ConnectionLineProps {
+  from: EdgeEndpoint
+  to: EdgeEndpoint
+  path: string
+  status: 'valid' | 'invalid' | null
+}
+
+export interface ConnectionQuery {
+  nodeId: string
+  type?: HandleType
+  handleId?: string
+}
+
 export interface FlowOptions {
+  elevateNodesOnSelect?: boolean
+  elevateEdgesOnSelect?: boolean
+  selectNodesOnDrag?: boolean
+  nodesFocusable?: boolean
+  edgesFocusable?: boolean
+  selectionMode?: 'full' | 'partial'
+  autoPanOnSelection?: boolean
+  autoPanOnConnect?: boolean
+  connectOnClick?: boolean
+  connectionDragThreshold?: number
+  connectionMode?: 'strict' | 'loose'
+  connectionLineType?: string
+  connectionLineStyle?: CSSProperties
+  connectionLineComponent?: Component
+  allowSelfConnections?: boolean
+  allowDuplicateConnections?: boolean
+  reconnectRadius?: number
   nodeTypes?: Record<string, Component>
   edgeTypes?: Record<string, Component>
   snapToGrid?: boolean
@@ -167,6 +246,8 @@ export interface FlowOptions {
   viewport?: Viewport
   translateExtent?: CoordinateExtent
   zoomOnScroll?: boolean
+  zoomOnPinch?: boolean
+  zoomOnDoubleClick?: boolean
   panOnScroll?: boolean
   panOnScrollMode?: 'free' | 'horizontal' | 'vertical'
   panOnScrollSpeed?: number
@@ -178,6 +259,8 @@ export interface FlowOptions {
   isValidConnection?: ConnectionValidator
   nodeBounds?: NodeBounds
   autoPanOnNodeDrag?: boolean
+  autoPanOnNodeFocus?: boolean
+  autoPanSpeed?: number
   beforeSelect?: BeforeHook<FlowSelection>
   beforeDelete?: BeforeHook<FlowSelection>
   beforeConnect?: BeforeHook<FlowEdge>
@@ -204,6 +287,27 @@ export type MyVueFlowEvents = {
   'update:edges': [edges: FlowEdge[]]
   place: [position: Point]
   'node-press': [press: NodePress]
+  'node-pointer-enter': [node: FlowNode, event: PointerEvent]
+  'node-pointer-move': [node: FlowNode, event: PointerEvent]
+  'node-pointer-leave': [node: FlowNode, event: PointerEvent]
+  'node-context-menu': [node: FlowNode, event: MouseEvent]
+  'edge-pointer-enter': [edge: FlowEdge, event: PointerEvent]
+  'edge-pointer-move': [edge: FlowEdge, event: PointerEvent]
+  'edge-pointer-leave': [edge: FlowEdge, event: PointerEvent]
+  'edge-context-menu': [edge: FlowEdge, event: MouseEvent]
+  'canvas-pointer-enter': [point: Point, event: PointerEvent]
+  'canvas-pointer-move': [point: Point, event: PointerEvent]
+  'canvas-pointer-leave': [point: Point, event: PointerEvent]
+  'canvas-context-menu': [point: Point, event: MouseEvent]
+  'canvas-wheel': [point: Point, event: WheelEvent]
+  'selection-start': [point: Point, event: PointerEvent]
+  'selection-end': [box: Rect, event: PointerEvent]
+  'selection-drag-start': [drag: NodeDrag]
+  'selection-drag': [drag: NodeDrag]
+  'selection-drag-stop': [drag: NodeDrag]
+  'selection-context-menu': [selection: FlowSelection, event: MouseEvent]
+  'click-connect-start': [start: Pick<Connection, 'source' | 'sourceHandle'> | Pick<Connection, 'target' | 'targetHandle'>]
+  'click-connect-end': [edge: FlowEdge | null]
   'node-click': [node: FlowNode, event: MouseEvent]
   'node-dblclick': [node: FlowNode]
   'node-drag-start': [drag: NodeDrag]
@@ -219,12 +323,22 @@ export type MyVueFlowEvents = {
   'connect-end': [edge: FlowEdge | null]
   'canvas-click': [point: Point, event: MouseEvent]
   'canvas-dblclick': [point: Point, event: MouseEvent]
+  'viewport-init': [viewport: Viewport]
+  'viewport-start': [viewport: Viewport, source: ViewportSource]
   'viewport-change': [viewport: Viewport]
+  'viewport-end': [viewport: Viewport, source: ViewportSource]
   'selection-change': [selection: FlowSelection]
   delete: [removed: FlowSelection]
 }
 
 export interface MyVueFlowInstance {
+  readonly viewportInitialized: boolean
+  toObject(): FlowSelection & { viewport: Viewport }
+  bringToFront(id: string): Promise<boolean>
+  sendToBack(id: string): Promise<boolean>
+  updateNodeInternals(id: string): void
+  getConnections(query: ConnectionQuery): FlowEdge[]
+  onConnectionsChange(query: ConnectionQuery, callback: (edges: FlowEdge[]) => void): () => void
   getNodes(): FlowNode[]
   getNode(id: string): FlowNode | undefined
   addNode(node: FlowNode): Promise<boolean>
@@ -238,12 +352,12 @@ export interface MyVueFlowInstance {
   screenToFlowPosition(point: Point, options?: { snapToGrid?: boolean }): Point
   flowToScreenPosition(point: Point): Point
   getViewport(): Viewport
-  setViewport(viewport: Partial<Viewport>): boolean
-  setCenter(x: number, y: number, zoom?: number): boolean
+  setViewport(viewport: Partial<Viewport>, options?: ViewportOptions): boolean
+  setCenter(x: number, y: number, zoom?: number | (ViewportOptions & { zoom?: number }), options?: ViewportOptions): boolean
   panBy(dx: number, dy: number): boolean
-  zoomTo(scale: number): boolean
-  zoomIn(): boolean
-  zoomOut(): boolean
+  zoomTo(scale: number, options?: ViewportOptions): boolean
+  zoomIn(options?: ViewportOptions): boolean
+  zoomOut(options?: ViewportOptions): boolean
   getNodesBounds(nodes?: BoundsOptions['nodes'], options?: Pick<BoundsOptions, 'includeHiddenNodes'>): Rect | null
   fitBounds(bounds: Rect, options?: FitBoundsOptions): boolean
   fitView(options?: FitViewOptions): boolean
@@ -284,19 +398,43 @@ export type BackgroundVariant = 'dots' | 'lines' | 'cross'
 export interface BackgroundProps {
   variant?: BackgroundVariant
   gap?: number | SnapGrid
+  offset?: number | SnapGrid
+  lineWidth?: number
   size?: number
   color?: string
 }
 
+export type MiniMapNodeAttribute = string | ((node: FlowNode) => string | undefined)
+
 export interface MiniMapProps {
   position?: PanelPosition
+  width?: number
+  height?: number
+  offsetScale?: number
+  nodeColor?: MiniMapNodeAttribute
+  nodeStrokeColor?: MiniMapNodeAttribute
+  nodeClassName?: MiniMapNodeAttribute
+  nodeBorderRadius?: number
+  nodeStrokeWidth?: number
+  bgColor?: string
+  maskColor?: string
+  maskStrokeColor?: string
+  maskStrokeWidth?: number
+  pannable?: boolean
+  zoomable?: boolean
+  clickable?: boolean
 }
 
 export interface ControlsProps {
   position?: PanelPosition
+  showZoom?: boolean
+  showFitView?: boolean
+  showInteractive?: boolean
+  fitViewOptions?: FitViewOptions
 }
 
 export type MyVueFlowSlots = {
+  'edge-label'?: (props: EdgeProps) => VNode[]
   default?: () => VNode[]
   toolbar?: (props: ToolbarProps) => VNode[]
 }

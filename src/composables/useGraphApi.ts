@@ -1,3 +1,4 @@
+import { ancestors } from '../core/nodeLayout.js'
 import { nextTick, onBeforeUnmount, type Ref } from 'vue'
 import type { FlowNode, FlowEdge, EdgeKey, EdgePatch, NodePatch } from '../types.js'
 
@@ -13,7 +14,13 @@ interface GraphContext {
 }
 
 const validId = (id: unknown): id is string => typeof id === 'string' && id.trim().length > 0
-const validNode = (node: FlowNode) => validId(node?.id) && Number.isFinite(node.x) && Number.isFinite(node.y)
+function validNode(node: FlowNode, lookup: Map<string, FlowNode>) {
+  if (!validId(node?.id) || !Number.isFinite(node.x) || !Number.isFinite(node.y)) return false
+  if ([node.width, node.height].some(n => n != null && (!Number.isFinite(n) || n <= 0))) return false
+  if (!node.parentId) return true
+  const parent = lookup.get(node.parentId)
+  return !!parent && parent.id !== node.id && !ancestors(parent, lookup).some(n => n.id === node.id)
+}
 function copy<T extends object>(item: T): T
 function copy<T extends object>(item: T | undefined): T | undefined
 function copy<T extends object>(item: T | undefined) {
@@ -49,7 +56,7 @@ export function useGraphApi({ nodes, edges, byId, edgeKey, canWrite, remove, con
 
   function addNode(node: FlowNode) {
     return write(() => {
-      if (!validNode(node) || byId.value.has(node.id)) return false
+      if (!validNode(node, byId.value) || byId.value.has(node.id)) return false
       nodes.value = [...nodes.value, copy(node)]
       return true
     })
@@ -60,7 +67,7 @@ export function useGraphApi({ nodes, edges, byId, edgeKey, canWrite, remove, con
       const previous = byId.value.get(id)
       if (!previous || !patch) return false
       const node = { ...previous, ...patch }
-      if (node.id !== id || !validNode(node)) return false
+      if (node.id !== id || !validNode(node, byId.value)) return false
       nodes.value = nodes.value.map(item => item.id === id ? node : item)
       return true
     })

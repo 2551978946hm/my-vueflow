@@ -95,3 +95,9 @@ api.fitView({ nodes: [{ id: 'a' }], padding: 24, minZoom: 0.75 })
 [尝试增删改查](../examples/methods.md)
 
 <PlaygroundLink example="methods" />
+
+## 快照与恢复
+
+调用 `api.toObject()` 得到独立的 `{ nodes, edges, viewport }` 快照，包含隐藏节点及相对坐标。业务数据需可用 JSON 序列化。在已有画布中回填节点和边并调用 `api.setViewport(snapshot.viewport)`。重新挂载时使用 `defaultViewport` 并关闭初始 `fitView`，避免覆盖已保存的视图。
+
+[运行保存与恢复示例](../examples/workspace.md) · [节点置顶与置底](./interactions.md) · [端口查询与监听](./handle.md) · [动画参数与就绪状态](./viewport.md)

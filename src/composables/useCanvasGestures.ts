@@ -1,3 +1,4 @@
+import { useAutoPan } from './useAutoPan.js'
 import { zoomTransform } from 'd3-zoom'
 import { pointer } from 'd3-selection'
 import { computed, watch } from 'vue'
@@ -10,7 +11,9 @@ export function useCanvasGestures(state: FlowState, selection: Selection) {
     canMarquee, emit, canvas, canvasPoint, translateTo,
     busy, props, keys, placing, panStart, marquee, suppressClick,
   } = state
-  const { selectInBox, requestSelection } = selection
+  const { inBox, requestSelection } = selection
+  const autoPan = useAutoPan(state)
+  watch(marquee, gesture => { if (!gesture) autoPan.stop() })
 
   watch(canMarquee, enabled => {
     if (!enabled) marquee.value = null
@@ -44,7 +47,11 @@ export function useCanvasGestures(state: FlowState, selection: Selection) {
   function moveMarquee(event: PointerEvent) {
     if (marquee.value?.pointerId !== event.pointerId) return
     const { pointerStart } = marquee.value
-    if (crossed(event.clientX - pointerStart.x, event.clientY - pointerStart.y)) marquee.value.end = canvasPoint(event)
+    const starting = !suppressClick.value
+    if (!crossed(event.clientX - pointerStart.x, event.clientY - pointerStart.y)) return
+    if (starting) emit('selection-start', marquee.value.start, event)
+    marquee.value.end = canvasPoint(event)
+    if (props.autoPanOnSelection && event.type !== 'pointerup') autoPan.schedule(event, () => moveMarquee(event))
   }
 
   const box = computed(() => {
@@ -56,14 +63,23 @@ export function useCanvasGestures(state: FlowState, selection: Selection) {
     }
   })
 
+  const hits = computed(() => box.value && marquee.value && inBox(box.value, marquee.value.additive))
+
+  function finishMarquee(event: PointerEvent) {
+    if (box.value) emit('selection-end', box.value, event)
+    autoPan.stop()
+    marquee.value = null
+  }
+  state.pane.cancelMarquee = finishMarquee
+
   function endCanvasGesture(event: PointerEvent) {
     if (marquee.value?.pointerId === event.pointerId) {
       if (event.type === 'pointerup') {
         moveMarquee(event)
-        if (box.value) selectInBox(box.value, marquee.value.additive)
+        if (hits.value) requestSelection(hits.value.ids, hits.value.links)
         else if (!marquee.value.additive) requestSelection(new Set(), new Set())
       }
-      marquee.value = null
+      finishMarquee(event)
     }
     endPan(event)
   }
@@ -102,8 +118,11 @@ export function useCanvasGestures(state: FlowState, selection: Selection) {
   function canvasClick(name: 'canvas-click' | 'canvas-dblclick', event: MouseEvent) {
     if (suppressClick.value || busy.value || placing.value) return
     if (name === 'canvas-click') emit('canvas-click', canvasPoint(event), event)
-    else emit('canvas-dblclick', canvasPoint(event), event)
+    else {
+      emit('canvas-dblclick', canvasPoint(event), event)
+      state.zoomOnDoubleClick(event)
+    }
   }
 
-  return { pressCanvas, canvasClick, movePan, moveMarquee, endCanvasGesture, box }
+  return { pressCanvas, canvasClick, movePan, moveMarquee, endCanvasGesture, box, hits }
 }

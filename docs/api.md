@@ -16,6 +16,8 @@
 
 ## 交互与扩展
 
+- [节点、连线与框选](./api/interactions.md) · [视口与手势](./api/viewport.md)
+
 - [事件与前置钩子](./api/events.md) · [实例方法](./api/methods.md)
 - [TypeScript 类型](./api/types.md) · [CSS 变量](./api/styles.md)
 

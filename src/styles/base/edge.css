@@ -35,3 +35,12 @@
   pointer-events: all;
 }
 .mvf__preview { stroke-dasharray: 5 4; }
+.mvf__edge--animated .mvf__edge-path {
+  stroke-dasharray: 6 5;
+  animation: mvf-flow 600ms linear infinite;
+}
+@keyframes mvf-flow { to { stroke-dashoffset: -11; } }
+@media (prefers-reduced-motion: reduce) {
+  .mvf__edge--animated .mvf__edge-path { animation: none; }
+}
+.mvf__edge:focus-visible .mvf__edge-path { stroke: var(--mvf-color-primary); }

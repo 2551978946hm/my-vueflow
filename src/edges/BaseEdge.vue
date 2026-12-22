@@ -10,7 +10,7 @@ defineProps<BaseEdgeProps>()
     v-bind="$attrs" class="mvf__edge-path" :d="path"
     :stroke="stroke" :stroke-width="strokeWidth" :stroke-dasharray="strokeDasharray"
   />
-  <path class="mvf__edge-hit" :d="path" />
+  <path class="mvf__edge-hit" :d="path" :style="{ strokeWidth: interactionWidth }" />
   <text
     v-if="label?.trim() && labelX != null && labelY != null"
     class="mvf__edge-text"

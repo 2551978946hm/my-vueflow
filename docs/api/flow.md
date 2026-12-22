@@ -2,7 +2,7 @@
 
 ## 画布接口
 
-节点使用唯一的非空字符串 ID，坐标为节点左上角在画布中的位置。连线的两端引用已有节点 ID。拖动创建连线时会跳过自连接和端口组合相同的同向重复连接。
+节点使用唯一的非空字符串 ID，默认坐标为节点左上角在画布中的位置。连线的两端引用已有节点 ID。默认情况下，拖动创建连线时会跳过自连接和端口组合相同的同向重复连接。
 
 | 接口 | 用途 |
 | --- | --- |
@@ -61,7 +61,7 @@
 | `panOnScroll` | `false` | 普通滚轮优先平移，按缩放激活键时改为缩放 |
 | `panOnScrollMode`、`panOnScrollSpeed` | `'free'`、`0.5` | 可选 `horizontal` 或 `vertical` 限制方向，速度为滚动距离的倍数 |
 | `zoomActivationKeyCode` | `['Control', 'Meta']` | 键名、键码或数组，按住时强制滚轮缩放。传 `null` 禁用 |
-| `preventScrolling` | `true` | 设为 false 允许浏览器滚动页面。若想完全交还页面，同时关闭两个滚轮操作并禁用缩放激活键 |
+| `preventScrolling` | `true` | 设为 false 允许浏览器滚动页面。若想完全交还页面，同时关闭 zoomOnScroll、panOnScroll、zoomOnPinch 并禁用缩放激活键 |
 
 ```vue
 <MyVueFlow
@@ -75,6 +75,8 @@
 ```
 
 吸附不依赖背景。放置节点时先将指针位置换算为节点左上角再吸附。从外部拖入时可用 `screenToFlowPosition` 获取吸附后的落点。端口命中、框选和画布点击仍使用精确坐标。
+
+[节点、连线与框选配置](./interactions.md) · [视口手势与动画](./viewport.md)
 
 ## 节点拖动与端口
 
@@ -102,8 +104,8 @@ const edges: FlowEdge[] = [
 
 | 字段 | 行为 |
 | --- | --- |
-| `type` | 默认贝塞尔曲线，可选 `straight`、`step`、`smoothstep`。同名自定义组件优先，自行绘制样式和箭头 |
-| `stroke`、`strokeWidth`、`strokeDasharray` | 内置路径的颜色、宽度与虚线间隔。透明点击区保持 14 个屏幕像素 |
+| `type` | 默认贝塞尔曲线，可选 `straight`、`step`、`smoothstep`、`simplebezier`。同名自定义组件优先，自行绘制样式和箭头 |
+| `stroke`、`strokeWidth`、`strokeDasharray` | 内置路径的颜色、宽度与虚线间隔。透明点击区默认 14 个屏幕像素 |
 | `markerStart`、`markerEnd` | 默认仅有终点箭头。设为 `null` 关闭该端，或指定 `type` 为 `arrow`（开口）或 `arrowclosed`（实心）。可选 `color`、沿线长度 `width` 和横向宽度 `height` |
 | `selectable` | 默认跟随 `elementsSelectable`，影响点击、标签和框选 |
 | `deletable` | 默认允许。设为 false 后单独删除会失败，批量删除会跳过该边。删除相邻节点仍会级联清理关联边 |
@@ -167,7 +169,7 @@ const edges = ref([{ source: 'a', target: 'b' }])
 | 组件 | 属性与行为 |
 | --- | --- |
 | `Background` | `variant` 可选 `dots`（默认点阵）、`lines`（网格）或 `cross`（十字）。`gap` 默认为 16，`size` 为点半径或线宽，默认为 1，`color` 默认取自 `--mvf-grid-color`。背景随视图平移和缩放，不启用网格吸附 |
-| `MiniMap` | 默认位于右下角，显示节点、选中状态和当前视野。仅作预览，不拦截画布指针事件 |
+| `MiniMap` | 默认位于右下角，显示节点、选中状态和当前视野。默认仅作预览，可开启[点击、拖动和缩放](./minimap.md) |
 | [Panel](./panel.md) | 在上、下、左、右放置可折叠的自定义面板，支持独立控制显隐 |
 | `Controls` | 默认位于左下角，显示缩放比例，提供缩小、放大、适应视图和重置视图。自动遵守缩放范围和忙碌状态 |
 

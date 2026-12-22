@@ -6,9 +6,11 @@ const css = readFileSync(new URL('../dist/style.css', import.meta.url), 'utf8').
 
 test('published CSS only targets library classes without Vue scope IDs or Tailwind resets', () => {
   assert.doesNotMatch(css, /data-v-|@apply|@theme|:root|--tw-/)
-  const selectors = [...css.matchAll(/([^{}]+)\{/g)].flatMap(match => match[1].split(','))
+  const rules = css.replace(/@keyframes mvf-flow\s*\{\s*to\s*\{[^{}]*\}\s*\}/g, '')
+    .replace(/@media\s*\(prefers-reduced-motion:\s*reduce\)\s*\{/g, '')
+  const selectors = [...rules.matchAll(/([^{}]+)\{/g)].flatMap(match => match[1].split(','))
   for (const selector of selectors) {
-    assert.match(selector.trim(), /^\.mvf(?:[-_][\w-]+)?(?::[\w:-]+)*$/)
+    for (const part of selector.trim().split(/\s+/)) assert.match(part, /^\.mvf(?:[-_][\w-]+)?(?::[\w:-]+)*$/)
   }
   for (const name of ['.mvf', '.mvf__node', '.mvf__handle', '.mvf__edge', '.mvf-controls', '.mvf-minimap', '.mvf-background', '.mvf-panel']) {
     assert.ok(selectors.some(selector => selector.trim() === name), name)

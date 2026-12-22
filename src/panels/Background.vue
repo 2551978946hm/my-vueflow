@@ -6,6 +6,8 @@ import { useFlowContext } from './flowContext.js'
 const props = defineProps({
   variant: { type: String as PropType<BackgroundVariant>, default: 'dots', validator: (value: string) => ['dots', 'lines', 'cross'].includes(value) },
   gap: [Number, Array] as PropType<number | SnapGrid>,
+  offset: [Number, Array] as PropType<number | SnapGrid>,
+  lineWidth: Number,
   size: { type: Number, default: 1 },
   color: { type: String, default: 'var(--mvf-grid-color)' },
 })
@@ -19,8 +21,10 @@ const step = computed(() => {
 const pattern = computed(() => {
   const { x: width, y: height } = step.value
   const cx = width / 2, cy = height / 2
-  const x = (pan.value.x - (grid.value ? cx : 0)) % width
-  const y = (pan.value.y - (grid.value ? cy : 0)) % height
+  const offset = props.offset ?? 0
+  const [ox, oy] = typeof offset === 'number' ? [offset, offset] : offset
+  const x = (pan.value.x + ox * zoom.value - (grid.value ? cx : 0)) % width
+  const y = (pan.value.y + oy * zoom.value - (grid.value ? cy : 0)) % height
   const arm = Math.min(cx, cy) / 2
   const dx = props.variant === 'lines' ? cx : arm
   const dy = props.variant === 'lines' ? cy : arm
@@ -36,7 +40,7 @@ const pattern = computed(() => {
         :x="pattern.x" :y="pattern.y" :width="pattern.width" :height="pattern.height">
         <circle v-if="variant === 'dots'" :cx="pattern.cx" :cy="pattern.cy" :r="Math.min(size, pattern.arm)" :fill="color" />
         <path v-else :d="pattern.path"
-          :stroke="color" :stroke-width="size" />
+          :stroke="color" :stroke-width="lineWidth ?? size" />
       </pattern>
     </defs>
     <rect width="100%" height="100%" :fill="`url(#${patternId})`" />

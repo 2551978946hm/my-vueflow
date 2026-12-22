@@ -1,8 +1,8 @@
-import { onUnmounted, shallowReactive, type ObjectDirective } from 'vue'
+import { onUnmounted, shallowReactive, type Ref, type ObjectDirective } from 'vue'
 import type { FlowNode, FlowOptions } from '../types.js'
 import { defaultSize, type NodeSize } from '../core/geometry.js'
 
-export function useNodeDimensions(props: FlowOptions) {
+export function useNodeDimensions(props: FlowOptions, byId: Ref<Map<string, FlowNode>>) {
   function customRenderer(node: FlowNode) {
     const types = props.nodeTypes
     return types && node.type && Object.hasOwn(types, node.type) ? types[node.type] : undefined
@@ -54,8 +54,12 @@ export function useNodeDimensions(props: FlowOptions) {
 
   return {
     vMeasure, customRenderer,
-    nodeSize: (id: string) => sizes.get(id) ?? defaultSize,
-    ready: (node: FlowNode) => !customRenderer(node) || sizes.has(node.id),
+    nodeSize(id: string) {
+      const n = byId.value.get(id)
+      const measured = sizes.get(id) ?? defaultSize
+      return { width: n?.width ?? measured.width, height: n?.height ?? measured.height }
+    },
+    ready: (node: FlowNode) => (!customRenderer(node) && !node.style && !node.class) || !!(node.width && node.height) || sizes.has(node.id),
   }
 }
 
