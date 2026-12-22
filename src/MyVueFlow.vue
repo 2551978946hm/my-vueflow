@@ -118,11 +118,10 @@ provide(flowKey, { nodes, nodeSize, selectedNodes, pan, zoom, visibleArea, busy,
             <circle
               v-if="reconnectable(line.edge, end.type)"
               class="mvf__reconnect"
-              :class="{ 'mvf__reconnect--visible': line.selected }"
               :data-mvf-end="end.type"
               :cx="end.x"
               :cy="end.y"
-              r="6"
+              r="8"
               @pointerdown.stop="startReconnect(line.edge, end.type, $event)"
               @pointermove="moveConnection"
               @pointerup="finishConnection"
