@@ -1,4 +1,5 @@
-import { computed, ref, toRaw, watch, watchEffect } from 'vue'
+import { ancestors } from '../core/nodeLayout.js'
+import { computed, ref, type Ref, toRaw, watch } from 'vue'
 import type { FlowEdge, Rect } from '../types.js'
 import type { FlowState } from './useFlowState.js'
 
@@ -15,21 +16,23 @@ export function useSelection(state: FlowState) {
   const { nodes, edges, byId, props, emit, canvas, canStart, canWrite, canSelect, placing, check } = state
 
   const selectedNodes = ref(new Set<string>())
-  const selectedEdges = ref(new Set<FlowEdge>())
+  const selectedEdges: Ref<Set<FlowEdge>> = ref(new Set<FlowEdge>())
 
-  const selectable = (edge: FlowEdge) => !byId.value.get(edge.source)?.hidden && !byId.value.get(edge.target)?.hidden
+  const selectable = (edge: FlowEdge) => !state.locked.value && !state.edgeOptions(edge).hidden
+    && !state.absolute.value.get(edge.source)?.hidden && !state.absolute.value.get(edge.target)?.hidden
     && (state.edgeOptions(edge).selectable ?? props.elementsSelectable)
   const deletable = (edge: FlowEdge) => state.edgeOptions(edge).deletable !== false
   const deletableEdges = computed(() => [...selectedEdges.value].filter(deletable))
   const deletableIds = computed(() => [...selectedNodes.value].filter(id => byId.value.get(id)?.deletable !== false))
   const canDelete = computed(() => canWrite() && (deletableIds.value.length > 0 || deletableEdges.value.length > 0))
 
-  watchEffect(() => {
-    for (const id of selectedNodes.value) {
-      const node = byId.value.get(id)
-      if (!node || !canSelect(node)) selectedNodes.value.delete(id)
+  watch(() => nodes.value.map(node => ({ id: node.id, enabled: canSelect(node), selected: node.selected })), entries => {
+    const next = new Set<string>()
+    for (const { id, enabled, selected } of entries) {
+      if (enabled && (selected ?? selectedNodes.value.has(id))) next.add(id)
     }
-  })
+    if (!sameMembers(next, selectedNodes.value)) selectedNodes.value = next
+  }, { immediate: true })
   watch(() => edges.value.map(edge => ({ edge, enabled: selectable(edge), selected: edge.selected })), entries => {
     // * v-model 回传的边可能是原始对象的响应式代理。
     const current = new Set(entries.map(({ edge }) => toRaw(edge)))
@@ -60,6 +63,10 @@ export function useSelection(state: FlowState) {
     check('beforeSelect', selection, allowed => {
       if (allowed) {
         selectedNodes.value = ids
+        if (nodes.value.some(n => n.selected != null && n.selected !== ids.has(n.id))) {
+          nodes.value = nodes.value.map(n => n.selected == null || n.selected === ids.has(n.id)
+            ? n : { ...n, selected: ids.has(n.id) })
+        }
         // * 只回写显式声明 selected 的边，保留原有非受控边的数据结构。
         if (edges.value.some(edge => edge.selected != null && edge.selected !== links.has(edge))) {
           edges.value = edges.value.map(edge => {
@@ -82,25 +89,32 @@ export function useSelection(state: FlowState) {
     requestSelection(ids, new Set(selectedEdges.value))
   }
 
-  function selectInBox({ x, y, width, height }: Rect, additive: boolean) {
+  function inBox({ x, y, width, height }: Rect, additive: boolean): { ids: Set<string>, links: Set<FlowEdge> } {
     const ids = new Set(additive ? selectedNodes.value : [])
     const links = new Set(additive ? selectedEdges.value : [])
-    for (const node of nodes.value) {
+    for (const node of state.positioned.value) {
       if (!canSelect(node)) continue
       const size = state.nodeSize(node.id)
-      if (node.x >= x && node.y >= y && node.x + size.width <= x + width && node.y + size.height <= y + height) {
+      if (props.selectionMode === 'partial'
+        ? node.x < x + width && node.y < y + height && node.x + size.width > x && node.y + size.height > y
+        : node.x >= x && node.y >= y && node.x + size.width <= x + width && node.y + size.height <= y + height) {
         ids.add(node.id)
       }
     }
     for (const edge of edges.value) {
       if (selectable(edge) && ids.has(edge.source) && ids.has(edge.target)) links.add(edge)
     }
-    requestSelection(ids, links)
+    return { ids, links }
   }
 
-  function selectEdge(edge: FlowEdge, event: PointerEvent) {
-    if (!selectable(edge) || !canStart(event) || placing.value) return
-    canvas.value?.focus({ preventScroll: true })
+  const currentSelection = computed(() => ({
+    nodes: nodes.value.filter(n => selectedNodes.value.has(n.id)),
+    edges: edges.value.filter(e => selectedEdges.value.has(e)),
+  }))
+
+  function selectEdge(edge: FlowEdge, event: PointerEvent | KeyboardEvent) {
+    if (!selectable(edge) || ('button' in event ? !canStart(event) : state.busy.value) || placing.value) return
+    if ('button' in event) canvas.value?.focus({ preventScroll: true })
     const additive = event.metaKey || event.ctrlKey
     const links = new Set(additive ? selectedEdges.value : [])
     toggle(links, edge)
@@ -113,6 +127,9 @@ export function useSelection(state: FlowState) {
   }
 
   function removeItems(removed: Set<string>, selected: Set<FlowEdge>) {
+    for (const n of nodes.value) {
+      if (ancestors(n, byId.value).some(parent => removed.has(parent.id))) removed.add(n.id)
+    }
     const deletedNodes = nodes.value.filter(node => removed.has(node.id))
     if (deletedNodes.some(node => node.deletable === false)) return false
     // * 删节点时级联清理关联边，避免悬空引用。
@@ -132,7 +149,7 @@ export function useSelection(state: FlowState) {
     })
   }
 
-  return { selectedNodes, selectedEdges, requestSelection, toggleNode, selectInBox, selectEdge, canDelete, deleteSelection, removeItems }
+  return { selectedNodes, selectedEdges, requestSelection, toggleNode, inBox, currentSelection, selectEdge, canDelete, deleteSelection, removeItems }
 }
 
 export type Selection = ReturnType<typeof useSelection>

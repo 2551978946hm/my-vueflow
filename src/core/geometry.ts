@@ -41,12 +41,15 @@ export function findPort(ports: Port[] | undefined, type: HandleType, id?: strin
   return ports?.find(port => port.type === type && (id == null || port.id === id))
 }
 
-export function curveGeometry(a: Anchor, b: Anchor) {
-  const bend = Math.max(32, Math.hypot(b.x - a.x, b.y - a.y) / 2)
-  const x1 = a.x + a.dx * bend
-  const y1 = a.y + a.dy * bend
-  const x2 = b.x + b.dx * bend
-  const y2 = b.y + b.dy * bend
+export function curveGeometry(a: Anchor, b: Anchor, curvature?: number, simple = false) {
+  const distance = Math.hypot(b.x - a.x, b.y - a.y)
+  const bend = curvature == null ? Math.max(32, distance / 2) : Math.max(0, curvature) * distance
+  const horizontal = simple ? Math.abs(b.x - a.x) / 2 : bend
+  const vertical = simple ? Math.abs(b.y - a.y) / 2 : bend
+  const x1 = a.x + a.dx * horizontal
+  const y1 = a.y + a.dy * vertical
+  const x2 = b.x + b.dx * horizontal
+  const y2 = b.y + b.dy * vertical
   // * Evaluate the cubic at t = 0.5, excluding the arrow and its straight segment.
   return {
     path: `M ${a.x} ${a.y} C ${x1} ${y1}, ${x2} ${y2}, ${b.x} ${b.y}`,

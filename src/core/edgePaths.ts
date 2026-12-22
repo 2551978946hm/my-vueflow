@@ -1,4 +1,4 @@
-import type { EdgeMarker, EdgeOptions, Point } from '../types.js'
+import type { EdgeMarker, EdgeOptions, PathOptions, Point, Rect } from '../types.js'
 import { curveGeometry, edgeGeometry, type Port } from './geometry.js'
 
 const xy = (p: Point) => `${p.x} ${p.y}`
@@ -12,17 +12,19 @@ function toward(a: Point, b: Point, distance: number) {
   return { x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t }
 }
 
-function bends(a: Port, b: Port): Point[] {
+function bends(a: Port, b: Port, options: PathOptions = {}): Point[] {
+  const step = Math.max(0, Math.min(1, options.stepPosition ?? 0.5))
+  const offset = Math.max(0, options.offset ?? 18)
   const facing = (b.x - a.x) * a.dx + (b.y - a.y) * a.dy
   if (a.dx === -b.dx && a.dy === -b.dy && facing > 0) {
     if (a.dx ? a.y === b.y : a.x === b.x) return []
-    return [advance(a, facing / 2), advance(b, facing / 2)]
+    return [advance(a, facing * step), advance(b, facing * (1 - step))]
   }
   // * 横向和纵向共用一套转折规则，先沿端口法向留出一段直线。
-  const p = advance(a, 18)
-  const q = advance(b, 18)
-  const x = (p.x + q.x) / 2
-  const y = (p.y + q.y) / 2
+  const p = advance(a, offset)
+  const q = advance(b, offset)
+  const x = p.x + (q.x - p.x) * step
+  const y = p.y + (q.y - p.y) * step
   if (!!a.dx !== !!b.dx) {
     const corner = a.dx ? { x: q.x, y: p.y } : { x: p.x, y: q.y }
     const forward = (s: Port) => (corner.x - s.x) * s.dx + (corner.y - s.y) * s.dy >= 0
@@ -75,12 +77,27 @@ function controls(source: Port, target: Port, options: EdgeOptions) {
   return [position(source, options.markerStart), position(target, options.markerEnd)]
 }
 
-export function routeEdge(source: Port, target: Port, selected: boolean, options: EdgeOptions) {
+function loopPath(a: Port, b: Port, box: Rect, options?: PathOptions) {
+  const margin = Math.max(20, options?.offset ?? 32)
+  const x = box.x - margin, y = box.y - margin
+  const right = box.x + box.width + margin, bottom = box.y + box.height + margin
+  const side = (p: Port) => p.dy < 0 ? 0 : p.dx > 0 ? 1 : p.dy > 0 ? 2 : 3
+  const outer = (p: Port) => ({
+    x: p.dx ? (p.dx > 0 ? right : x) : p.x,
+    y: p.dy ? (p.dy > 0 ? bottom : y) : p.y,
+  })
+  const turns = [{ x: right, y }, { x: right, y: bottom }, { x, y: bottom }, { x, y }]
+  const corners = []
+  for (let i = side(a); i !== side(b); i = (i + 1) % 4) corners.push(turns[i])
+  return polyline([a, outer(a), ...corners, outer(b), b], Math.max(0, options?.borderRadius ?? 8))
+}
+
+export function routeEdge(source: Port, target: Port, selected: boolean, options: EdgeOptions, loopBox?: Rect) {
   const { type, markerStart, markerEnd = { type: 'arrow' }, strokeWidth = selected ? 2.5 : 2 } = options
   const straight = type === 'straight'
   const step = type === 'step' || type === 'smoothstep'
   // * 保留原始贝塞尔 path，兼容直接消费 path 的自定义边。
-  if (!straight && !step && !markerStart && options.markerEnd === undefined && !options.strokeWidth
+  if (!straight && !step && type !== 'simplebezier' && !options.pathOptions && !markerStart && options.markerEnd === undefined && !options.strokeWidth
     && !options.strokeDasharray) {
     return { ...edgeGeometry(source, target, selected), markers: [], controls: controls(source, target, options) }
   }
@@ -96,8 +113,15 @@ export function routeEdge(source: Port, target: Port, selected: boolean, options
   const markers = []
   if (markerStart) markers.push(marker(a, markerStart))
   if (markerEnd) markers.push(marker(b, markerEnd))
-  const route = straight ? polyline([a, b], 0)
-    : step ? polyline([a, ...bends(a, b), b], type === 'step' ? 0 : 8)
-    : curveGeometry(a, b)
+  const route = loopBox ? loopPath(a, b, loopBox, options.pathOptions) : getEdgePath(a, b, options)
   return { ...route, markers, controls: controls(source, target, options) }
+}
+
+export function getEdgePath(a: Port, b: Port, { type, pathOptions }: EdgeOptions = {}) {
+  const radius = Math.max(0, pathOptions?.borderRadius ?? 8)
+  const route = type === 'straight' ? polyline([a, b], 0)
+    : type === 'step' || type === 'smoothstep'
+      ? polyline([a, ...bends(a, b, pathOptions), b], type === 'step' ? 0 : radius)
+      : curveGeometry(a, b, pathOptions?.curvature, type === 'simplebezier')
+  return { ...route, offsetX: Math.abs(route.labelX - a.x), offsetY: Math.abs(route.labelY - a.y) }
 }

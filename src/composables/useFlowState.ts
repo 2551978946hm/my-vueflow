@@ -1,3 +1,4 @@
+import { resolveNodes } from '../core/nodeLayout.js'
 import { computed, ref, shallowRef, type Ref } from 'vue'
 import type { FlowNode, FlowEdge, FlowOptions, MyVueFlowEvents, Point, HandleType } from '../types.js'
 import { useBeforeHooks } from './useBeforeHooks.js'
@@ -12,6 +13,9 @@ export interface ConnectionDraft {
   pointerId: number
   point: Point
   candidate?: FlowEdge
+  click?: boolean
+  start?: Point
+  fixed: HandleType
 }
 
 type FlowEmit = <K extends keyof MyVueFlowEvents>(name: K, ...args: MyVueFlowEvents[K]) => void
@@ -30,25 +34,35 @@ export function useFlowState(props: Options, nodes: Ref<FlowNode[]>, edges: Ref<
   const draft = shallowRef<ConnectionDraft | null>(null)
 
   const edgeOptions = (edge: FlowEdge) => ({ ...props.defaultEdgeOptions, ...edge })
-  const placing = computed(() => !props.readOnly && !!props.placingNode)
-  const canSelect = (node: FlowNode) => !node.hidden && (node.selectable ?? props.elementsSelectable)
-  const canDrag = (node: FlowNode) => !node.hidden && !props.readOnly && (node.draggable ?? props.nodesDraggable)
-  const canConnect = (node: FlowNode) => !node.hidden && !props.readOnly && !placing.value && (node.connectable ?? props.nodesConnectable)
-  const canMarquee = computed(() => props.elementsSelectable || nodes.value.some(canSelect))
+  const locked = ref(false)
+  const pinching = ref(false)
+  const dimensions = useNodeDimensions(props, byId)
+  const absolute = computed(() => resolveNodes(nodes.value, dimensions.nodeSize))
+  const positioned = computed(() => nodes.value.map(n => absolute.value.get(n.id)!))
+  const visible = (node: FlowNode) => !absolute.value.get(node.id)?.hidden
+  const placing = computed(() => !locked.value && !props.readOnly && !!props.placingNode)
+  const canSelect = (node: FlowNode) => !locked.value && visible(node) && (node.selectable ?? props.elementsSelectable)
+  const canDrag = (node: FlowNode) => !locked.value && visible(node) && !props.readOnly && (node.draggable ?? props.nodesDraggable)
+  const canConnect = (node: FlowNode) => !locked.value && visible(node) && !props.readOnly && !placing.value && (node.connectable ?? props.nodesConnectable)
+  const canMarquee = computed(() => !locked.value && (props.elementsSelectable || nodes.value.some(canSelect)))
   const { check, pending, cancelPending } = useBeforeHooks(props, nodes, edges)
-  const busy = computed(() => !!pending.value || activePointer.value !== null || !!draft.value || !!panStart.value || !!marquee.value)
+  const busy = computed(() => pinching.value || !!pending.value || activePointer.value !== null || !!draft.value || !!panStart.value || !!marquee.value)
 
   function canStart(event: PointerEvent) {
     return event.button === 0 && event.isPrimary && !busy.value
   }
 
   function canWrite() {
-    return !props.readOnly && !busy.value && !placing.value
+    return !locked.value && !props.readOnly && !busy.value && !placing.value
   }
 
-  const dimensions = useNodeDimensions(props)
-  const { pan, zoom, visibleArea, translateTo, limits, viewApi, grid, snap, keys } = useViewport(
-    props, nodes, canvas, busy, dimensions, view => emit('viewport-change', view),
+  const pane = {
+    panStart, marquee, suppressClick, pinching,
+    cancelMarquee: undefined as ((event: PointerEvent) => void) | undefined,
+  }
+  const { pan, zoom, visibleArea, translateTo, limits, viewApi, grid, snap, keys, zoomOnDoubleClick, viewportInitialized, viewportGesture } = useViewport(
+    props, positioned, canvas, busy, dimensions, view => emit('viewport-change', view),
+    emit, pane,
   )
 
   function canvasPoint(event: MouseEvent) {
@@ -56,6 +70,7 @@ export function useFlowState(props: Options, nodes: Ref<FlowNode[]>, edges: Ref<
   }
 
   return {
+    pane, absolute, positioned, locked, zoomOnDoubleClick, viewportInitialized, viewportGesture,
     props, nodes, edges, edgeOptions, byId, emit, ...dimensions, canvas, canvasPoint,
     suppressClick, activePointer, panStart, marquee, draft, placing, canSelect, canMarquee, canDrag, canConnect,
     check, pending, cancelPending, busy, canStart, canWrite,

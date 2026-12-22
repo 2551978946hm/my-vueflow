@@ -4,3 +4,50 @@
   fill-opacity: 0.55;
   vector-effect: non-scaling-stroke;
 }
+.mvf__group {
+  position: absolute;
+  box-sizing: border-box;
+  pointer-events: auto;
+  outline: 1px dashed var(--mvf-color-primary);
+  background: rgb(64 158 255 / 6%);
+  cursor: move;
+}
+.mvf__node:focus-visible, .mvf__edge:focus-visible {
+  outline: 2px dashed var(--mvf-color-primary);
+  outline-offset: 4px;
+}
+.mvf-toolbar, .mvf-resizer {
+  position: absolute;
+  z-index: 3;
+}
+.mvf-toolbar { display: flex; gap: 4px; cursor: default; }
+.mvf-resizer {
+  outline: 1px solid var(--mvf-color-primary);
+  pointer-events: none;
+}
+.mvf-resizer__grip {
+  position: absolute;
+  pointer-events: auto;
+  touch-action: none;
+  width: 9px;
+  height: 9px;
+  background: var(--mvf-color-primary);
+  border: 1px solid var(--mvf-surface);
+  box-sizing: border-box;
+  border-radius: 2px;
+}
+.mvf-resizer__grip--horizontal, .mvf-resizer__grip--vertical {
+  border: 0;
+  background: transparent;
+}
+/* * 边的中点留给默认端口。 */
+.mvf-resizer__grip--horizontal {
+  left: 6px;
+  width: calc(100% - 12px);
+  clip-path: polygon(evenodd, 0 0, 100% 0, 100% 100%, 0 100%, 0 0, 39% 0, 39% 100%, 61% 100%, 61% 0, 39% 0);
+}
+.mvf-resizer__grip--vertical {
+  top: 6px;
+  height: calc(100% - 12px);
+  clip-path: polygon(evenodd, 0 0, 0 100%, 100% 100%, 100% 0, 0 0, 0 30%, 100% 30%, 100% 70%, 0 70%, 0 30%);
+}
