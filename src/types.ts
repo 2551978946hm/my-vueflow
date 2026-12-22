@@ -129,7 +129,15 @@ export interface BoundsOptions {
   includeHiddenNodes?: boolean
 }
 
-export interface FitBoundsOptions {
+export type ViewportSource = 'gesture' | 'api'
+
+export interface ViewportOptions {
+  duration?: number
+  ease?: (t: number) => number
+  interpolate?: 'smooth' | 'linear'
+}
+
+export interface FitBoundsOptions extends ViewportOptions {
   padding?: number | Partial<Record<PanelSide, number>>
   minZoom?: number
   maxZoom?: number
@@ -167,6 +175,8 @@ export interface FlowOptions {
   viewport?: Viewport
   translateExtent?: CoordinateExtent
   zoomOnScroll?: boolean
+  zoomOnPinch?: boolean
+  zoomOnDoubleClick?: boolean
   panOnScroll?: boolean
   panOnScrollMode?: 'free' | 'horizontal' | 'vertical'
   panOnScrollSpeed?: number
@@ -178,6 +188,8 @@ export interface FlowOptions {
   isValidConnection?: ConnectionValidator
   nodeBounds?: NodeBounds
   autoPanOnNodeDrag?: boolean
+  autoPanOnNodeFocus?: boolean
+  autoPanSpeed?: number
   beforeSelect?: BeforeHook<FlowSelection>
   beforeDelete?: BeforeHook<FlowSelection>
   beforeConnect?: BeforeHook<FlowEdge>
@@ -219,12 +231,16 @@ export type MyVueFlowEvents = {
   'connect-end': [edge: FlowEdge | null]
   'canvas-click': [point: Point, event: MouseEvent]
   'canvas-dblclick': [point: Point, event: MouseEvent]
+  'viewport-init': [viewport: Viewport]
+  'viewport-start': [viewport: Viewport, source: ViewportSource]
   'viewport-change': [viewport: Viewport]
+  'viewport-end': [viewport: Viewport, source: ViewportSource]
   'selection-change': [selection: FlowSelection]
   delete: [removed: FlowSelection]
 }
 
 export interface MyVueFlowInstance {
+  readonly viewportInitialized: boolean
   getNodes(): FlowNode[]
   getNode(id: string): FlowNode | undefined
   addNode(node: FlowNode): Promise<boolean>
@@ -238,12 +254,12 @@ export interface MyVueFlowInstance {
   screenToFlowPosition(point: Point, options?: { snapToGrid?: boolean }): Point
   flowToScreenPosition(point: Point): Point
   getViewport(): Viewport
-  setViewport(viewport: Partial<Viewport>): boolean
-  setCenter(x: number, y: number, zoom?: number): boolean
+  setViewport(viewport: Partial<Viewport>, options?: ViewportOptions): boolean
+  setCenter(x: number, y: number, zoom?: number | (ViewportOptions & { zoom?: number }), options?: ViewportOptions): boolean
   panBy(dx: number, dy: number): boolean
-  zoomTo(scale: number): boolean
-  zoomIn(): boolean
-  zoomOut(): boolean
+  zoomTo(scale: number, options?: ViewportOptions): boolean
+  zoomIn(options?: ViewportOptions): boolean
+  zoomOut(options?: ViewportOptions): boolean
   getNodesBounds(nodes?: BoundsOptions['nodes'], options?: Pick<BoundsOptions, 'includeHiddenNodes'>): Rect | null
   fitBounds(bounds: Rect, options?: FitBoundsOptions): boolean
   fitView(options?: FitViewOptions): boolean
@@ -288,12 +304,33 @@ export interface BackgroundProps {
   color?: string
 }
 
+export type MiniMapNodeAttribute = string | ((node: FlowNode) => string | undefined)
+
 export interface MiniMapProps {
   position?: PanelPosition
+  width?: number
+  height?: number
+  offsetScale?: number
+  nodeColor?: MiniMapNodeAttribute
+  nodeStrokeColor?: MiniMapNodeAttribute
+  nodeClassName?: MiniMapNodeAttribute
+  nodeBorderRadius?: number
+  nodeStrokeWidth?: number
+  bgColor?: string
+  maskColor?: string
+  maskStrokeColor?: string
+  maskStrokeWidth?: number
+  pannable?: boolean
+  zoomable?: boolean
+  clickable?: boolean
 }
 
 export interface ControlsProps {
   position?: PanelPosition
+  showZoom?: boolean
+  showFitView?: boolean
+  showInteractive?: boolean
+  fitViewOptions?: FitViewOptions
 }
 
 export type MyVueFlowSlots = {
