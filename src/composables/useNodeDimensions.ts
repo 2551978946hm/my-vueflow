@@ -1,4 +1,4 @@
-import { onUnmounted, shallowReactive, type Ref, type ObjectDirective } from 'vue'
+import { onUnmounted, shallowReactive, watch, type Ref, type ObjectDirective } from 'vue'
 import type { FlowNode, FlowOptions } from '../types.js'
 import { defaultSize, type NodeSize } from '../core/geometry.js'
 
@@ -33,12 +33,23 @@ export function useNodeDimensions(props: FlowOptions, byId: Ref<Map<string, Flow
     observer.observe(el, { box: 'border-box' })
   }
 
-  function detach(el: HTMLElement) {
+  // * 裁剪卸载时保留已测尺寸，避免外部节点的锚点和小地图跳回默认大小。
+  function ready(node: FlowNode) {
+    return (!customRenderer(node) && !node.style && !node.class) || !!(node.width && node.height) || sizes.has(node.id)
+  }
+  watch(byId, lookup => {
+    for (const id of sizes.keys()) {
+      const node = lookup.get(id)
+      if (!node || !(customRenderer(node) || node.style || node.class)) sizes.delete(id)
+    }
+  })
+
+  function detach(el: HTMLElement, unmount = false) {
     const id = ids.get(el)
     if (id === undefined) return
     observer?.unobserve(el)
     ids.delete(el)
-    sizes.delete(id)
+    if (!unmount || !props.onlyRenderVisibleElements || !byId.value.has(id)) sizes.delete(id)
   }
 
   const vMeasure: ObjectDirective<HTMLElement, string | undefined> = {
@@ -48,18 +59,17 @@ export function useNodeDimensions(props: FlowOptions, byId: Ref<Map<string, Flow
       detach(el)
       observe(el, value)
     },
-    beforeUnmount: detach,
+    beforeUnmount(el) { detach(el, true) },
   }
   onUnmounted(() => observer?.disconnect())
 
   return {
-    vMeasure, customRenderer,
+    vMeasure, customRenderer, ready,
     nodeSize(id: string) {
       const n = byId.value.get(id)
       const measured = sizes.get(id) ?? defaultSize
       return { width: n?.width ?? measured.width, height: n?.height ?? measured.height }
     },
-    ready: (node: FlowNode) => (!customRenderer(node) && !node.style && !node.class) || !!(node.width && node.height) || sizes.has(node.id),
   }
 }
 

@@ -218,6 +218,8 @@ export interface ConnectionQuery {
 }
 
 export interface FlowOptions {
+  onlyRenderVisibleElements?: boolean
+  renderBuffer?: number
   elevateNodesOnSelect?: boolean
   elevateEdgesOnSelect?: boolean
   selectNodesOnDrag?: boolean

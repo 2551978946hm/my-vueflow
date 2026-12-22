@@ -1,3 +1,4 @@
+import { bufferedArea } from '../core/visibility.js'
 import { resolveNodes } from '../core/nodeLayout.js'
 import { computed, ref, shallowRef, type Ref } from 'vue'
 import type { FlowNode, FlowEdge, FlowOptions, MyVueFlowEvents, Point, HandleType } from '../types.js'
@@ -65,12 +66,16 @@ export function useFlowState(props: Options, nodes: Ref<FlowNode[]>, edges: Ref<
     emit, pane,
   )
 
+  const renderArea = computed(() => props.onlyRenderVisibleElements
+    ? bufferedArea(visibleArea.value, zoom.value, props.renderBuffer ?? 100)
+    : null)
+
   function canvasPoint(event: MouseEvent) {
     return viewApi.screenToFlowPosition({ x: event.clientX, y: event.clientY }, { snapToGrid: false })
   }
 
   return {
-    pane, absolute, positioned, locked, zoomOnDoubleClick, viewportInitialized, viewportGesture,
+    pane, renderArea, absolute, positioned, locked, zoomOnDoubleClick, viewportInitialized, viewportGesture,
     props, nodes, edges, edgeOptions, byId, emit, ...dimensions, canvas, canvasPoint,
     suppressClick, activePointer, panStart, marquee, draft, placing, canSelect, canMarquee, canDrag, canConnect,
     check, pending, cancelPending, busy, canStart, canWrite,

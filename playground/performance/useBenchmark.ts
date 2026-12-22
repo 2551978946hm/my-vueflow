@@ -3,7 +3,7 @@ import type { FlowEdge, FlowNode, MyVueFlowInstance } from 'my-vueflow'
 import { routeProbeKey } from '../../src/composables/routeProbe'
 import { generateGraph, initialView, summarize, visibleCount, type Action, type Sample, type Scale } from './benchmark'
 
-export type Settings = { count: Scale, edgeCount: number, seed: number, straight: boolean, noArrow: boolean }
+export type Settings = { count: Scale, edgeCount: number, seed: number, straight: boolean, noArrow: boolean, cull: boolean }
 type Metrics = NonNullable<ReturnType<typeof summarize>>
 type Result = Metrics & Settings & { action: Action, size: string, first: number, dom: number }
 const duration = 4000
@@ -18,6 +18,7 @@ export function useBenchmark() {
   const running = ref<Action>()
   const first = ref(0)
   const rendered = ref(0)
+  const renderedEdges = ref(0)
   const dom = ref(0)
   const visible = ref(0)
   const zoom = ref(100)
@@ -39,6 +40,12 @@ export function useBenchmark() {
   function inspect() {
     const el = canvas.value!
     const view = flow.value!.getViewport()
+    // * 裁剪会改变挂载集合，按面板采样频率统计，避免每帧查询 DOM。
+    if (settings.value?.cull || !dom.value) {
+      dom.value = el.getElementsByTagName('*').length
+      rendered.value = el.getElementsByClassName('mvf__node').length
+      renderedEdges.value = el.getElementsByClassName('mvf__edge').length
+    }
     zoom.value = Math.round(view.zoom * 100)
     size.value = el.clientWidth + ' × ' + el.clientHeight
     visible.value = visibleCount(toRaw(nodes.value), view, el.clientWidth, el.clientHeight)
@@ -63,7 +70,7 @@ export function useBenchmark() {
     settings.value = undefined
     size.value = ''
     zoom.value = 100
-    first.value = dom.value = rendered.value = visible.value = 0
+    first.value = dom.value = rendered.value = renderedEdges.value = visible.value = 0
     resetSamples()
     // * 先卸载上一张图，让旧 DOM 的清理耗时留在首屏计时之外。
     afterPaint(() => {
@@ -75,10 +82,6 @@ export function useBenchmark() {
       settings.value = config
       afterPaint(() => {
         first.value = performance.now() - start
-        const el = canvas.value!
-        // * 压测禁止增删，DOM 结构在本轮固定，只在装载完成时统计。
-        dom.value = el.getElementsByTagName('*').length
-        rendered.value = el.getElementsByClassName('mvf__node').length
         inspect()
         loading.value = false
         resetSamples()
@@ -173,6 +176,6 @@ export function useBenchmark() {
 
   return {
     canvas, flow, nodes, edges, settings, loading, running, generate, play, stop,
-    first, rendered, dom, visible, zoom, live, trend, history, size,
+    first, rendered, renderedEdges, dom, visible, zoom, live, trend, history, size,
   }
 }

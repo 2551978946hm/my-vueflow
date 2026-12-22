@@ -9,10 +9,10 @@ import { actions, initialView, maxEdges, scales, type Scale } from './benchmark'
 import { useBenchmark, type Settings } from './useBenchmark'
 
 defineOptions({ inheritAttrs: false })
-const config = reactive<Settings>({ count: 100, edgeCount: 140, seed: 42, straight: false, noArrow: false })
+const config = reactive<Settings>({ count: 100, edgeCount: 140, seed: 42, straight: false, noArrow: false, cull: false })
 const {
   canvas, flow, nodes, edges, settings, loading, running, generate, play, stop,
-  first, rendered, dom, visible, zoom, live, trend, history, size,
+  first, rendered, renderedEdges, dom, visible, zoom, live, trend, history, size,
 } = useBenchmark()
 
 const busy = computed(() => loading.value || !!running.value)
@@ -20,7 +20,7 @@ const options = computed(() => ({
   type: settings.value?.straight ? 'straight' : 'bezier',
   markerEnd: settings.value?.noArrow ? null : undefined,
 }))
-const variants = (s: Settings) => [s.straight ? '直线' : '曲线', s.noArrow ? '无箭头' : '有箭头'].join(' · ')
+const variants = (s: Settings) => [s.straight ? '直线' : '曲线', s.noArrow ? '无箭头' : '有箭头', s.cull ? '裁剪' : '全量'].join(' · ')
 const environment = navigator.userAgent
 const peak = computed(() => Math.max(60, ...trend.value))
 const points = computed(() => trend.value.map((fps, i) =>
@@ -52,6 +52,7 @@ onMounted(() => generate({ ...config }))
         <ElButton type="primary" :loading="loading" :disabled="!!running" @click="generate({ ...config })">生成数据</ElButton>
       </div>
       <div class="toggles">
+        <ElSwitch :model-value="config.cull" @update:model-value="config.cull = !!$event" active-text="可视区域渲染" :disabled="busy" />
         <ElSwitch :model-value="config.straight" @update:model-value="config.straight = !!$event" active-text="简化为直线" :disabled="busy" />
         <ElSwitch :model-value="config.noArrow" @update:model-value="config.noArrow = !!$event" active-text="省略箭头" :disabled="busy" />
         <span>{{ config.count === 10000 ? '万级数据可能暂时阻塞页面，建议从小图开始。' : '修改配置后点击生成数据生效' }}</span>
@@ -69,6 +70,7 @@ onMounted(() => generate({ ...config }))
       </div>
       <div ref="canvas" class="canvas" :inert="busy">
         <MyVueFlow v-if="settings" ref="flow" v-model:nodes="nodes" v-model:edges="edges"
+          :only-render-visible-elements="settings.cull"
           :default-viewport="initialView" :min-zoom="0.01" :default-edge-options="options"
           :nodes-connectable="false" :edges-reconnectable="false" :elements-selectable="false"
           :auto-pan-on-node-drag="false">
@@ -100,12 +102,14 @@ onMounted(() => generate({ ...config }))
         <dt>单帧重算峰值</dt><dd>{{ live?.maxRoutes.toLocaleString() ?? '—' }}</dd>
         <dt>画布 DOM 元素</dt><dd>{{ dom.toLocaleString() }}</dd>
         <dt>可见 / 已渲染节点</dt><dd>{{ visible }} / {{ rendered }}</dd>
+        <dt>已渲染 / 总连线</dt><dd>{{ renderedEdges }} / {{ settings?.edgeCount ?? 0 }}</dd>
         <dt>画布尺寸</dt><dd>{{ size || '—' }}</dd>
       </dl>
       <details>
         <summary>指标说明与运行环境</summary>
         <p>每约 0.5 秒汇总一次动画帧间隔。P95 表示 95% 的帧间隔不超过该值。路径重算统计每帧调用路径计算函数的次数。</p>
         <p>首屏计时从生成数据到挂载后第二次动画帧回调，近似反映首次显示耗时。DOM 统计画布内的元素，可见节点包含部分进入视口的节点。</p>
+        <p>开启可视区域渲染后，画布四周额外保留 100 px 的缓冲区。已渲染节点包含缓冲区内的节点。修改开关后点击生成数据生效。</p>
         <p>回放会复原初始位置。拖拽派发指针事件，平移和缩放调用视口方法。切到后台会终止回放。</p>
         <p>内置节点 98 × 52 px<br>{{ environment }}</p>
       </details>

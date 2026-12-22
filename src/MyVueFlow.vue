@@ -3,7 +3,8 @@ import { useNodeInteraction } from './composables/useNodeInteraction.js'
 import { useFlowApi } from './composables/useFlowApi.js'
 import { overlayKey } from './panels/overlayContext.js'
 import { ancestors } from './core/nodeLayout.js'
-import { computed, provide, h, type FunctionalComponent, type HTMLAttributes } from 'vue'
+import { intersects } from './core/visibility.js'
+import { computed, provide, ref, h, type FunctionalComponent, type HTMLAttributes } from 'vue'
 import { flowKey } from './panels/flowContext.js'
 import { nodeWidth, nodeHeight } from './core/geometry.js'
 import BaseEdge from './edges/BaseEdge.vue'
@@ -77,14 +78,14 @@ const { fitView, resetView } = viewApi
 
 const selection = useSelection(state)
 const { selectedNodes, selectedEdges, selectEdge, canDelete, deleteSelection, removeItems, deleteKey, edgeKeydown } = selection
-const { dragGroup, dragging, recordPress, moveNode, endDrag } = useNodeDrag(state, selection)
+const { press, dragGroup, dragging, recordPress, moveNode, endDrag } = useNodeDrag(state, selection)
 const {
   pressCanvas, canvasClick, movePan, moveMarquee, endCanvasGesture, box, hits,
 } = useCanvasGestures(state, selection)
 
 const { nodeKey, focusNode, groupAnchor, groupBounds } = useNodeInteraction(state, selection)
 const layout = useEdgeLayout(state, selectedEdges)
-const { registry, ports, edgeKey, lines } = layout
+const { register, unregister, handlesReady, ports, edgeKey, lines } = layout
 const labeledLines = computed(() => slots['edge-label'] ? lines.value : layout.labeledLines.value)
 const topLayer = computed(() => {
   let highest = nodes.value.length
@@ -115,7 +116,30 @@ const graphApi = useGraphApi({
 })
 defineExpose(useFlowApi(state, graphApi, layout) satisfies MyVueFlowInstance)
 
-const visibleNodes = computed(() => nodes.value.filter(node => !state.absolute.value.get(node.id)?.hidden))
+const focusedNode = ref<string>()
+const nodeBoxes = computed(() => {
+  const absolute = state.absolute.value
+  return nodes.value.map(node => {
+    const position = absolute.get(node.id)!
+    if (position.hidden) return
+    const { width, height } = nodeSize(node.id)
+    return { node, id: node.id, x: position.x, y: position.y, width, height,
+      ready: state.ready(node) && handlesReady(node) }
+  })
+})
+const visibleNodes = computed(() => {
+  const area = state.renderArea.value
+  if (!area) return nodes.value.filter(node => !state.absolute.value.get(node.id)?.hidden)
+  const pressed = press.value?.nodeId, connecting = state.draft.value?.nodeId
+  const result: FlowNode[] = []
+  for (const box of nodeBoxes.value) {
+    if (!box) continue
+    // * 首次挂载以测量和注册端口。移出视口时仍保留持有指针或键盘焦点的节点。
+    if (!box.ready || intersects(area, box) || box.id === pressed || box.id === connecting
+      || box.id === focusedNode.value || (dragGroup.size && dragGroup.has(box.id))) result.push(box.node)
+  }
+  return result
+})
 const mapNodes = computed(() => state.positioned.value.filter(node => !node.hidden))
 provide(overlayKey, { state, lines, selectedNodes })
 provide(flowKey, { locked: state.locked, viewportGesture: state.viewportGesture, grid, nodes: mapNodes, nodeSize, selectedNodes, pan, zoom, visibleArea, busy, limits, viewApi })
@@ -242,6 +266,8 @@ provide(flowKey, { locked: state.locked, viewportGesture: state.viewportGesture,
         :aria-label="node.ariaLabel ?? node.label ?? node.id"
         :tabindex="(node.focusable ?? nodesFocusable) ? 0 : undefined"
         @focus="focusNode(node)"
+        @focusin="focusedNode = node.id"
+        @focusout="focusedNode = undefined"
         @keydown.self="nodeKey(node, $event)"
         @pointerenter="emit('node-pointer-enter', node, $event)"
         @pointerleave="emit('node-pointer-leave', node, $event)"
@@ -257,8 +283,8 @@ provide(flowKey, { locked: state.locked, viewportGesture: state.viewportGesture,
         @lostpointercapture="endDrag"
       >
         <NodeContent
-          @register="handles => registry.set(node.id, handles)"
-          @unregister="registry.delete(node.id)"
+          @register="handles => register(node.id, handles)"
+          @unregister="unregister(node.id)"
         >
           <component
             :is="customRenderer(node) ?? DefaultNode"
