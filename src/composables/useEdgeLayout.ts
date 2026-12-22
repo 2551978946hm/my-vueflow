@@ -1,10 +1,12 @@
-import { computed, shallowReactive, ref, type Ref } from 'vue'
+import { routeProbeKey } from './routeProbe.js'
+import { computed, inject, shallowReactive, ref, type Ref } from 'vue'
 import { routeEdge } from '../core/edgePaths.js'
 import { findPort, layoutHandles } from '../core/geometry.js'
 import type { FlowEdge, HandleProps, HandleType, ConnectionQuery } from '../types.js'
 import type { FlowState } from './useFlowState.js'
 
 export function useEdgeLayout({ props, nodes, edges, absolute: byId, nodeSize, edgeOptions }: FlowState, selectedEdges: Ref<Set<FlowEdge>>) {
+  const countRoute = inject(routeProbeKey, null)
   const registry = shallowReactive(new Map<string, Set<HandleProps>>())
   const revision = ref(0)
   const anonymousKeys = new WeakMap<FlowEdge, number>()
@@ -67,6 +69,7 @@ export function useEdgeLayout({ props, nodes, edges, absolute: byId, nodeSize, e
     const loop = edge.source === edge.target
     const route = loop ? { ...options, type: 'smoothstep' } : renderer ? {} : options
     const loopBox = loop ? { ...byId.value.get(edge.source)!, ...nodeSize(edge.source) } : undefined
+    countRoute?.()
     const { markers, controls, ...geometry } = routeEdge(source, target, selected, route, loopBox)
     return [{
       markers, options,

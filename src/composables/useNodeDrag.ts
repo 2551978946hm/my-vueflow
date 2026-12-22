@@ -64,7 +64,8 @@ export function useNodeDrag(state: FlowState, selection: Selection) {
       initialPan = { ...pan.value }
       activePointer.value = event.pointerId
       const target = event.currentTarget as Element
-      target.setPointerCapture(event.pointerId)
+      // * 回放合成的指针事件没有浏览器分配的活动指针，后续事件由回放方直接派发。
+      if (event.isTrusted !== false) target.setPointerCapture(event.pointerId)
     } else {
       press.value = null
     }

@@ -14,7 +14,7 @@ export type Group = { title: string, items: Record<string, string> }
 const generated = import.meta.glob<Group[]>('../docs/learn/generated/lessons.json', { eager: true, import: 'default' })
 export const chapters = Object.values(generated).flat()
 export const components: Group = { title: '组件示例', items: examples }
-export const cases: Group = { title: '实战案例', items: { approval: '审批流程' } }
+export const cases: Group = { title: '实战案例', items: { approval: '审批流程', performance: '大图性能压测' } }
 export const catalog = Object.fromEntries(
   [components, ...chapters, cases].flatMap(group => Object.entries(group.items)),
 )
