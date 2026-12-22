@@ -30,10 +30,8 @@
 }
 .mvf__reconnect {
   cursor: crosshair;
-  fill: var(--mvf-background);
-  stroke: currentColor;
-  visibility: var(--mvf-reconnect-visibility);
+  fill: none;
+  stroke: none;
+  pointer-events: all;
 }
-.mvf__edge:hover { --mvf-reconnect-visibility: visible; }
-.mvf__reconnect--visible { visibility: visible; }
 .mvf__preview { stroke-dasharray: 5 4; }
