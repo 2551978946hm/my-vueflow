@@ -6,6 +6,7 @@ export interface PaneInput {
   pinching: Ref<boolean>
   panStart: Ref<{ pointerId: number } | null>
   marquee: Ref<{ pointerId: number } | null>
+  cancelMarquee?: (event: PointerEvent) => void
   suppressClick: Ref<boolean>
 }
 
@@ -54,6 +55,8 @@ export function useViewportInput(props: FlowOptions, canvas: Ref<HTMLElement | n
       return
     }
     if ((!props.zoomOnScroll && !forceZoom) || !event.deltaY) return
+    // * 触控板捏合也会触发浏览器整页缩放，交给画布处理时需单独阻止。
+    if (event.ctrlKey) event.preventDefault()
     const unit = event.deltaMode === 1 ? 0.05 : event.deltaMode === 2 ? 1 : 0.002
     const pinch = event.ctrlKey && navigator.userAgent.includes('Mac') ? 10 : 1
     const scale = clampZoom(zoom * 2 ** (-event.deltaY * unit * pinch))
@@ -103,6 +106,7 @@ export function useViewportInput(props: FlowOptions, canvas: Ref<HTMLElement | n
     pinch = { anchor: { x: (x - view.x) / view.zoom, y: (y - view.y) / view.zoom }, distance, zoom: view.zoom }
     // * 第二指接管单指手势，避免松手后继续框选或恢复旧的平移起点。
     pane.pinching.value = true
+    if (pane.marquee.value) pane.cancelMarquee?.(event)
     pane.panStart.value = pane.marquee.value = null
     pane.suppressClick.value = true
     for (const id of touches.keys()) canvas.value!.setPointerCapture(id)

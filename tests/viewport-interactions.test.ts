@@ -26,18 +26,20 @@ function mount(t: TestContext, options: FlowOptions & MyVueFlowListeners = {}, s
   })
   const find = (name: string) => tree(root).find(el => el.tag === name || el.props.class?.split(' ').includes(name) || el.props.title === name)
   const canvas = find('section')!
-  function touch(type: string, pointerId: number, clientX: number) {
+  function touch(type: string, pointerId: number, clientX: number, clientY = 100) {
     const event = Object.assign(new Event(type), {
-      pointerId, pointerType: 'touch', clientX, clientY: 100, isPrimary: pointerId === 1, button: 0,
+      pointerId, pointerType: 'touch', clientX, clientY, isPrimary: pointerId === 1, button: 0,
     })
     canvas.dispatchEvent(event)
     const name = `onPointer${type.slice(7)}` as const
     canvas.props[name]({ ...event, type, currentTarget: canvas, target: canvas })
   }
   function wheel(ctrlKey: boolean, deltaY: number) {
-    canvas.dispatchEvent(Object.assign(new Event('wheel'), {
+    const event = Object.assign(new Event('wheel', { cancelable: true }), {
       ctrlKey, deltaY, deltaMode: 0, clientX: 20, clientY: 10,
-    }))
+    })
+    canvas.dispatchEvent(event)
+    return event
   }
   return { flow: flow.value!, props, resize, find, canvas, touch, wheel }
 }
@@ -96,15 +98,38 @@ test('two touches replace the single finger pan or marquee and cancel cleanly', 
   }
 })
 
-test('pinch can zoom without scroll zoom, and disabling it blocks Ctrl-wheel and multi-touch', async t => {
-  const { flow, touch, props, wheel } = mount(t, { zoomOnScroll: false, zoomActivationKeyCode: null })
-  wheel(false, -500)
+test('a second touch ends the active marquee once without committing the preview selection', async t => {
+  const events: string[] = []
+  const { find, touch } = mount(t, {
+    selectionOnDrag: true,
+    onSelectionStart: () => events.push('start'),
+    onSelectionEnd: () => events.push('end'),
+    onSelectionChange: () => events.push('change'),
+  })
+  touch('pointerdown', 1, 100)
+  touch('pointermove', 1, 650, 400)
+  await nextTick()
+  assert.ok(find('mvf__node--selected'))
+  touch('pointerdown', 2, 300)
+  assert.deepEqual(events, ['start', 'end'])
+  touch('pointerup', 2, 300)
+  touch('pointerup', 1, 650, 400)
+  await nextTick()
+  assert.deepEqual(events, ['start', 'end'])
+  assert.equal(find('mvf__node--selected'), undefined)
+})
+
+test('pinch consumes Ctrl-wheel without blocking page scroll, and disabling it releases Ctrl-wheel and multi-touch', async t => {
+  const { flow, touch, props, wheel } = mount(t, {
+    preventScrolling: false, zoomOnScroll: false, zoomActivationKeyCode: null,
+  })
+  assert.equal(wheel(false, -500).defaultPrevented, false)
   assert.equal(flow.getViewport().zoom, 1)
-  wheel(true, -500)
+  assert.equal(wheel(true, -500).defaultPrevented, true)
   assert.equal(flow.getViewport().zoom, 2)
   props.zoomOnPinch = false
   await nextTick()
-  wheel(true, 500)
+  assert.equal(wheel(true, 500).defaultPrevented, false)
   touch('pointerdown', 1, 100)
   touch('pointerdown', 2, 200)
   touch('pointermove', 2, 150)
