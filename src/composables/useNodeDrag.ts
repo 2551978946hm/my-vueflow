@@ -65,6 +65,8 @@ export function useNodeDrag(state: FlowState, selection: Selection) {
       activePointer.value = event.pointerId
       const target = event.currentTarget as Element
       target.setPointerCapture(event.pointerId)
+    } else {
+      press.value = null
     }
 
     function prepareDrag(allowed: boolean) {
@@ -151,7 +153,7 @@ export function useNodeDrag(state: FlowState, selection: Selection) {
   }
 
   function endDrag(event: PointerEvent) {
-    if (activePointer.value !== event.pointerId) return
+    if (!press.value || activePointer.value !== event.pointerId) return
     const result = lastDrag
     const click = pendingClick
     cancelDrag()

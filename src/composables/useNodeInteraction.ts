@@ -25,6 +25,7 @@ export function useNodeInteraction(state: FlowState, selection: Selection) {
   }
 
   function nodeKey(node: FlowNode, event: KeyboardEvent) {
+    if (selection.deleteKey(event)) return
     if (state.busy.value || state.placing.value || event.metaKey || event.ctrlKey || event.altKey) return
     if (event.key === 'Enter' || event.key === ' ') {
       event.preventDefault()

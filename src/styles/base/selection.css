@@ -7,9 +7,12 @@
 .mvf__group {
   position: absolute;
   box-sizing: border-box;
-  pointer-events: auto;
+  pointer-events: none;
   outline: 1px dashed var(--mvf-color-primary);
   background: rgb(64 158 255 / 6%);
+}
+.mvf__group--draggable {
+  pointer-events: auto;
   cursor: move;
 }
 .mvf__node:focus-visible, .mvf__edge:focus-visible {

@@ -126,6 +126,21 @@ export function useSelection(state: FlowState) {
     return removeItems(new Set(deletableIds.value), new Set(deletableEdges.value))
   }
 
+  function deleteKey(event: KeyboardEvent) {
+    if (event.key !== 'Delete' && event.key !== 'Backspace') return false
+    event.preventDefault()
+    deleteSelection()
+    return true
+  }
+
+  function edgeKeydown(edge: FlowEdge, event: KeyboardEvent) {
+    if (deleteKey(event)) return
+    if (event.key === 'Enter' || event.key === ' ') {
+      event.preventDefault()
+      selectEdge(edge, event)
+    }
+  }
+
   function removeItems(removed: Set<string>, selected: Set<FlowEdge>) {
     for (const n of nodes.value) {
       if (ancestors(n, byId.value).some(parent => removed.has(parent.id))) removed.add(n.id)
@@ -149,7 +164,10 @@ export function useSelection(state: FlowState) {
     })
   }
 
-  return { selectedNodes, selectedEdges, requestSelection, toggleNode, inBox, currentSelection, selectEdge, canDelete, deleteSelection, removeItems }
+  return {
+    selectedNodes, selectedEdges, requestSelection, toggleNode, inBox, currentSelection, selectEdge,
+    canDelete, deleteSelection, removeItems, deleteKey, edgeKeydown,
+  }
 }
 
 export type Selection = ReturnType<typeof useSelection>

@@ -76,7 +76,7 @@ const {
 const { fitView, resetView } = viewApi
 
 const selection = useSelection(state)
-const { selectedNodes, selectedEdges, selectEdge, canDelete, deleteSelection, removeItems } = selection
+const { selectedNodes, selectedEdges, selectEdge, canDelete, deleteSelection, removeItems, deleteKey, edgeKeydown } = selection
 const { dragGroup, dragging, recordPress, moveNode, endDrag } = useNodeDrag(state, selection)
 const {
   pressCanvas, canvasClick, movePan, moveMarquee, endCanvasGesture, box, hits,
@@ -126,7 +126,7 @@ provide(flowKey, { locked: state.locked, viewportGesture: state.viewportGesture,
   <section
     ref="canvas"
     tabindex="0"
-    @keydown.delete.self.prevent="deleteSelection"
+    @keydown.self="deleteKey"
     class="mvf"
     data-mvf-canvas
     :class="{
@@ -162,7 +162,7 @@ provide(flowKey, { locked: state.locked, viewportGesture: state.viewportGesture,
           :tabindex="(options.focusable ?? edgesFocusable) ? 0 : undefined"
           role="group"
           :aria-label="options.ariaLabel ?? line.edge.label ?? '节点连线'"
-          @keydown.enter.space.self.prevent="selectEdge(line.edge, $event)"
+          @keydown.self="edgeKeydown(line.edge, $event)"
           @pointerenter="emit('edge-pointer-enter', line.edge, $event)"
           @pointermove="emit('edge-pointer-move', line.edge, $event)"
           @pointerleave="emit('edge-pointer-leave', line.edge, $event)"
@@ -222,6 +222,7 @@ provide(flowKey, { locked: state.locked, viewportGesture: state.viewportGesture,
         @dblclick.stop="editEdge(line.edge)"
       />
       <div v-if="groupBounds" class="mvf__group"
+        :class="{ 'mvf__group--draggable': groupAnchor }"
         :style="{ left: groupBounds.x + 'px', top: groupBounds.y + 'px', width: groupBounds.width + 'px', height: groupBounds.height + 'px' }"
         @pointerdown="groupAnchor && recordPress(groupAnchor, $event, true)"
         @pointermove="groupAnchor && moveNode(groupAnchor, $event)"

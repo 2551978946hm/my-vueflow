@@ -108,6 +108,59 @@ test('multi-selection applies one displacement limited by the tightest node exte
   assert.deepEqual(events, ['start', 'move', 'stop'])
 })
 
+test('selection overlay only intercepts pointer events with a draggable anchor', async t => {
+  const { find, props, nodes } = mount(t, {
+    nodes: [
+      { id: 'a', x: 0, y: 0, selected: true, draggable: false },
+      { id: 'b', x: 200, y: 40, selected: true },
+    ],
+  })
+  assert.ok(find('mvf__group--draggable'))
+  props.readOnly = true
+  await nextTick()
+  assert.ok(find('mvf__group'))
+  assert.ok(!find('mvf__group--draggable'))
+  props.readOnly = false
+  nodes.value[1].draggable = false
+  await nextTick()
+  assert.ok(!find('mvf__group--draggable'))
+})
+
+for (const [name, key] of [['mvf__edge', 'Backspace'], ['mvf__node', 'Delete']]) {
+  test(`${key} deletes the selection from a focused ${name} but leaves nested inputs alone`, async t => {
+    const { find, nodes, edges, canvas, pointer } = mount(t, { edges: [{ source: 'a', target: 'b' }] })
+    const wrapper = find(name)
+    wrapper.props.onPointerdown(pointer(wrapper, 0, 0))
+    wrapper.props.onPointerup?.(pointer(wrapper, 0, 0, 'pointerup'))
+    await nextTick()
+    let prevented = 0
+    const event = { target: element('input'), currentTarget: wrapper, key, preventDefault() { prevented++ } }
+    wrapper.props.onKeydown(event)
+    canvas.props.onKeydown({ ...event, currentTarget: canvas })
+    assert.equal(prevented, 0)
+    assert.equal(nodes.value.length, 2)
+    assert.equal(edges.value.length, 1)
+    wrapper.props.onKeydown({ ...event, target: wrapper })
+    await nextTick()
+    assert.equal(prevented, 1)
+    assert.equal(edges.value.length, 0)
+    assert.equal(nodes.value.length, name === 'mvf__node' ? 1 : 2)
+  })
+}
+
+test('a press without drag capture leaves the next resize locked until pointerup', async t => {
+  const { find, api, drag, pointer } = mount(t, {
+    nodes: [{ id: 'a', x: 0, y: 0, draggable: false }],
+  }, { default: () => h(NodeResizer, { nodeId: 'a' }) })
+  await drag(find('mvf__node'), 0, 0)
+  const grip = find('mvf-resizer__grip')
+  grip.props.onPointerdown(pointer(grip, 0, 0))
+  await nextTick()
+  assert.equal(await api.updateNode('a', { x: 5 }), false)
+  grip.props.onPointerup(pointer(grip, 0, 0, 'pointerup'))
+  assert.equal(await api.updateNode('a', { x: 5 }), true)
+})
+
 test('custom props, explicit dimensions, deferred click selection and focus controls', async t => {
   let received!: NodeProps
   const { nodes, find, api, drag, pointer, props } = mount(t, {
