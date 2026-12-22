@@ -53,7 +53,7 @@ async function createFlow() {
 
 | 方法 | 用途 |
 | --- | --- |
-| `screenToFlowPosition(point)` | 把鼠标或拖放事件的 `clientX`、`clientY` 转为画布坐标，例如确定新节点的落点 |
+| `screenToFlowPosition(point, options?)` | 把鼠标或拖放事件的 `clientX`、`clientY` 转为画布坐标，默认跟随画布吸附设置。可传 `{ snapToGrid: false }` 获取精确坐标，或传 `true` 开启单次吸附 |
 | `flowToScreenPosition(point)` | 把画布坐标转为屏幕坐标，例如定位挂载到页面上的固定定位菜单 |
 
 ```ts
@@ -76,9 +76,21 @@ function onDrop(event: DragEvent) {
 | `panBy(dx, dy)` | 按视口像素平移，正数向右、向下 |
 | `setCenter(x, y, zoom?)` | 将指定画布坐标移到视口中心，可同时设置缩放 |
 | `zoomTo(scale)`、`zoomIn()`、`zoomOut()` | 围绕视口中心缩放，放大和缩小分别乘以、除以 1.2 |
-| `fitView(options?)`、`resetView()` | 适应全部节点或重置视图 |
+| `getNodesBounds(nodes?, options?)` | 返回外框 `{ x, y, width, height }`。可传 ID 或含 ID 的对象数组。无匹配节点时返回 `null` |
+| `fitBounds(rect, options?)` | 将指定画布矩形放入视野，无有效尺寸时返回 `false` |
+| `fitView(options?)`、`resetView()` | 适应指定节点或重置视图 |
 
-视图控制方法同步执行，只读时也可使用。缩放受全局上下限约束，视图变化会触发 `viewport-change`。
+`fitView` 和 `fitBounds` 支持单次 `minZoom`、`maxZoom` 和 `padding`。留白为屏幕像素，可传统一数值或分侧对象，对象中未指定的侧为 0。默认最多放大到 1 倍，缩放始终受全局范围限制。
+
+`fitView` 可用 `nodes` 限定参与计算的节点。设置 `hidden: true` 的节点和关联边不显示。默认外框只计算可见节点。传入 `includeHiddenNodes: true` 可以包含隐藏节点，未测量的自定义节点使用默认尺寸。
+
+```ts
+const bounds = api.getNodesBounds(['a', 'b'], { includeHiddenNodes: true })
+if (bounds) api.fitBounds(bounds, { padding: { left: 160, right: 20 }, maxZoom: 2 })
+api.fitView({ nodes: [{ id: 'a' }], padding: 24, minZoom: 0.75 })
+```
+
+视图控制方法在只读模式下也可使用。受控视口需由父组件接收变更并回写。缩放受全局上下限约束，视图变化会触发 `viewport-change`。
 
 [尝试增删改查](../examples/methods.md)
 

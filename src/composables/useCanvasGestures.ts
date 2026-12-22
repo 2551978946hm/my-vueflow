@@ -8,7 +8,7 @@ import type { Selection } from './useSelection.js'
 export function useCanvasGestures(state: FlowState, selection: Selection) {
   const {
     canMarquee, emit, canvas, canvasPoint, translateTo,
-    busy, canStart, placing, panStart, marquee, suppressClick,
+    busy, props, keys, placing, panStart, marquee, suppressClick,
   } = state
   const { selectInBox, requestSelection } = selection
 
@@ -24,11 +24,16 @@ export function useCanvasGestures(state: FlowState, selection: Selection) {
     target.setPointerCapture(event.pointerId)
   }
 
+  function crossed(dx: number, dy: number) {
+    if (Math.hypot(dx, dy) > Math.max(0, props.paneDragThreshold ?? 1)) suppressClick.value = true
+    return suppressClick.value
+  }
+
   function movePan(event: PointerEvent) {
     const start = panStart.value
     if (start?.pointerId !== event.pointerId) return
     const point = pointer(event, canvas.value!)
-    if (point[0] !== start.pointerX || point[1] !== start.pointerY) suppressClick.value = true
+    if (!crossed(point[0] - start.pointerX, point[1] - start.pointerY)) return
     translateTo(start.x, start.y, point)
   }
 
@@ -37,11 +42,13 @@ export function useCanvasGestures(state: FlowState, selection: Selection) {
   }
 
   function moveMarquee(event: PointerEvent) {
-    if (marquee.value?.pointerId === event.pointerId) marquee.value.end = canvasPoint(event)
+    if (marquee.value?.pointerId !== event.pointerId) return
+    const { pointerStart } = marquee.value
+    if (crossed(event.clientX - pointerStart.x, event.clientY - pointerStart.y)) marquee.value.end = canvasPoint(event)
   }
 
   const box = computed(() => {
-    if (!marquee.value) return null
+    if (!marquee.value || !suppressClick.value) return null
     const { start, end } = marquee.value
     return {
       x: Math.min(start.x, end.x), y: Math.min(start.y, end.y),
@@ -53,7 +60,8 @@ export function useCanvasGestures(state: FlowState, selection: Selection) {
     if (marquee.value?.pointerId === event.pointerId) {
       if (event.type === 'pointerup') {
         moveMarquee(event)
-        selectInBox(box.value!, marquee.value.additive)
+        if (box.value) selectInBox(box.value, marquee.value.additive)
+        else if (!marquee.value.additive) requestSelection(new Set(), new Set())
       }
       marquee.value = null
     }
@@ -61,23 +69,34 @@ export function useCanvasGestures(state: FlowState, selection: Selection) {
   }
 
   function pressCanvas(event: PointerEvent) {
-    if (!canStart(event) || (event.target as Element | null)?.closest?.('.nopan')) return
+    if (busy.value || !event.isPrimary || (event.target as Element | null)?.closest?.('.nopan')) return
+    const primary = event.button === 0
+    const space = primary && keys.has('Space')
+    const buttons = props.panOnDrag
+    const pan = space || (typeof buttons === 'boolean' ? buttons && primary : buttons?.includes(event.button))
+    suppressClick.value = false
+    if (!primary && (!pan || placing.value)) return
     canvas.value?.focus({ preventScroll: true })
-    suppressClick.value = placing.value
-    if (canMarquee.value && event.shiftKey && !placing.value) {
-      const point = canvasPoint(event)
-      suppressClick.value = true
-      marquee.value = { start: point, end: point, pointerId: event.pointerId, additive: event.metaKey || event.ctrlKey }
+    if (primary && !space && !placing.value && canMarquee.value && (event.shiftKey || props.selectionOnDrag)) {
+      const start = canvasPoint(event)
+      marquee.value = {
+        start, end: start, pointerStart: { x: event.clientX, y: event.clientY },
+        pointerId: event.pointerId, additive: event.metaKey || event.ctrlKey,
+      }
       canvas.value?.setPointerCapture(event.pointerId)
       return
     }
-    requestSelection(new Set(), new Set())
+    if (primary && !space) requestSelection(new Set(), new Set())
     if (!placing.value) {
-      startPan(event)
+      if (pan) {
+        if (!primary) event.preventDefault()
+        startPan(event)
+      }
       return
     }
+    suppressClick.value = true
     const point = canvasPoint(event)
-    emit('place', { x: point.x - nodeWidth / 2, y: point.y - nodeHeight / 2 })
+    emit('place', state.snap({ x: point.x - nodeWidth / 2, y: point.y - nodeHeight / 2 }))
   }
 
   function canvasClick(name: 'canvas-click' | 'canvas-dblclick', event: MouseEvent) {

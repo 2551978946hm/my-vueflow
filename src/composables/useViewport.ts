@@ -1,15 +1,16 @@
 import { select } from 'd3-selection'
-import { zoom as createZoom, zoomIdentity, type D3ZoomEvent, type ZoomTransform } from 'd3-zoom'
+import { zoom as createZoom, zoomIdentity, type ZoomTransform } from 'd3-zoom'
 import type { Ref } from 'vue'
-import type { FitViewOptions, FlowNode, FlowOptions, Point, Viewport } from '../types.js'
+import type { BoundsOptions, FitBoundsOptions, FitViewOptions, Rect, FlowNode, FlowOptions, Point, Viewport } from '../types.js'
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { useViewportInput } from './useViewportInput.js'
 import type { NodeDimensions } from './useNodeDimensions.js'
 
 function positive(value: number | undefined, fallback: number) {
   return value !== undefined && Number.isFinite(value) && value > 0 ? value : fallback
 }
 
-export function useViewport(props: FlowOptions, nodes: Ref<FlowNode[]>, canvas: Ref<HTMLElement | null>, busy: Ref<boolean>, dimensions: NodeDimensions) {
+export function useViewport(props: FlowOptions, nodes: Ref<FlowNode[]>, canvas: Ref<HTMLElement | null>, busy: Ref<boolean>, dimensions: NodeDimensions, change: (view: Viewport) => void) {
   const pan = ref({ x: 0, y: 0 })
   const size = ref({ width: 0, height: 0 })
   const limits = computed(() => {
@@ -25,30 +26,39 @@ export function useViewport(props: FlowOptions, nodes: Ref<FlowNode[]>, canvas: 
 
   const behavior = createZoom<HTMLElement, unknown>()
     .extent((): [[number, number], [number, number]] => [[0, 0], [size.value.width, size.value.height]])
-    .touchable(false)
-    .filter((event: WheelEvent) => {
-      if ((event.target as Element | null)?.closest?.('.nowheel')) return false
-      // * 到达缩放边界时也阻止页面滚动。
-      event.preventDefault()
-      return !busy.value && event.deltaY !== 0
-    })
-    .on('zoom', ({ transform }: D3ZoomEvent<HTMLElement, unknown>) => {
-      pan.value = { x: transform.x, y: transform.y }
-      zoom.value = transform.k
-    })
 
-  // * 沿用 xyflow 的倍率，仅在 macOS 将 Ctrl + 滚轮视为触控板捏合。
-  behavior.wheelDelta((event: WheelEvent) => {
-    const unit = event.deltaMode === 1 ? 0.05 : event.deltaMode === 2 ? 1 : 0.002
-    return -event.deltaY * unit * (event.ctrlKey && navigator.userAgent.includes('Mac') ? 10 : 1)
-  })
+  const keys = useViewportInput(props, canvas, busy, getViewport, setViewport, clampZoom)
+  const steps = computed(() => [positive(props.snapGrid?.[0], 16), positive(props.snapGrid?.[1], 16)] as const)
+  const grid = computed(() => props.snapToGrid ? steps.value : null)
 
-  function applyTransform(transform: ZoomTransform) {
-    if (canvas.value) select(canvas.value).call(behavior.transform, transform)
+  function snap(point: Point, enabled = props.snapToGrid) {
+    const step = enabled && steps.value
+    if (!step) return point
+    return { x: Math.round(point.x / step[0]) * step[0], y: Math.round(point.y / step[1]) * step[1] }
+  }
+
+  function applyTransform(transform: ZoomTransform, external = false) {
+    if (!canvas.value) return
+    const { width, height } = size.value
+    const extent = props.translateExtent
+    // * D3 的 transform 不自动限制平移，所有入口在这里统一约束。
+    const next = extent && width && height
+      ? behavior.constrain()(transform, [[0, 0], [width, height]], [[...extent[0]], [...extent[1]]])
+      : transform
+    if (![next.x, next.y, next.k].every(Number.isFinite)) return
+    const changed = next.x !== pan.value.x || next.y !== pan.value.y || next.k !== zoom.value
+    if (props.viewport && !external) {
+      if (changed) change({ x: next.x, y: next.y, zoom: next.k })
+      return
+    }
+    select(canvas.value).call(behavior.transform, next)
+    pan.value = { x: next.x, y: next.y }
+    zoom.value = next.k
+    if (changed && !external) change(getViewport())
   }
 
   function translateTo(x: number, y: number, point: [number, number]) {
-    if (canvas.value) select(canvas.value).call(behavior.translateTo, x, y, point)
+    applyTransform(zoomIdentity.translate(...point).scale(zoom.value).translate(-x, -y))
   }
 
   function clientOrigin() {
@@ -59,10 +69,11 @@ export function useViewport(props: FlowOptions, nodes: Ref<FlowNode[]>, canvas: 
     return { x: left + el.clientLeft + pan.value.x, y: top + el.clientTop + pan.value.y }
   }
 
-  function screenToFlowPosition(point: Point): Point {
+  function screenToFlowPosition(point: Point, options: { snapToGrid?: boolean } = {}): Point {
     const origin = clientOrigin()
     if (!origin) return point
-    return { x: (point.x - origin.x) / zoom.value, y: (point.y - origin.y) / zoom.value }
+    const raw = { x: (point.x - origin.x) / zoom.value, y: (point.y - origin.y) / zoom.value }
+    return snap(raw, options.snapToGrid)
   }
 
   function flowToScreenPosition(point: Point): Point {
@@ -108,54 +119,86 @@ export function useViewport(props: FlowOptions, nodes: Ref<FlowNode[]>, canvas: 
     height: size.value.height / zoom.value,
   }))
 
-  watch(limits, ({ min, max }) => {
-    behavior.scaleExtent([min, max])
+  function syncView(view: Viewport) {
+    const { x, y, zoom } = view
+    if (![x, y, zoom].every(Number.isFinite) || zoom <= 0) return
+    applyTransform(zoomIdentity.translate(x, y).scale(clampZoom(zoom)), true)
+  }
+
+  watch(() => props.viewport, view => {
+    if (view) syncView(view)
+  }, { deep: true })
+
+  watch(limits, () => {
+    if (props.viewport) return syncView(props.viewport)
     if (clampZoom(zoom.value) === zoom.value) return
     const { x, y, width, height } = visibleArea.value
     center(x + width / 2, y + height / 2, zoom.value)
-  }, { immediate: true })
+  })
 
-  function fitView(options: FitViewOptions = {}) {
-    if (busy.value || !nodes.value.length) return false
-    const { width, height } = size.value
-    if (!width || !height) return false
-    const settings = { ...props.fitViewOptions, ...options }
-    const padding = settings.padding !== undefined && Number.isFinite(settings.padding) ? Math.max(0, settings.padding) : 40
+  watch([size, () => props.translateExtent], () => {
+    if (props.viewport) syncView(props.viewport)
+    else applyTransform(zoomIdentity.translate(pan.value.x, pan.value.y).scale(zoom.value))
+  }, { deep: true, flush: 'sync' })
+
+  function included({ nodes: subset, includeHiddenNodes }: BoundsOptions) {
+    const ids = subset && new Set(subset.map(n => typeof n === 'string' ? n : n.id))
+    return nodes.value.filter(n => (!ids || ids.has(n.id)) && (includeHiddenNodes || !n.hidden))
+  }
+
+  function getNodesBounds(subset?: BoundsOptions['nodes'], options: Pick<BoundsOptions, 'includeHiddenNodes'> = {}): Rect | null {
     let left = Infinity, top = Infinity, right = -Infinity, bottom = -Infinity
-    for (const node of nodes.value) {
+    for (const node of included({ ...options, nodes: subset })) {
       const size = dimensions.nodeSize(node.id)
       left = Math.min(left, node.x)
       top = Math.min(top, node.y)
       right = Math.max(right, node.x + size.width)
       bottom = Math.max(bottom, node.y + size.height)
     }
-    const scale = Math.min(
-      (width - 2 * padding) / (right - left),
-      (height - 2 * padding) / (bottom - top),
-      positive(settings.maxZoom, 1),
-    )
-    center((left + right) / 2, (top + bottom) / 2, scale)
-    return true
+    return left === Infinity ? null : { x: left, y: top, width: right - left, height: bottom - top }
   }
 
-  // * Wait for both a measurable canvas and initial data without refitting on every edit.
-  const ready = computed(() => size.value.width > 0 && size.value.height > 0 && nodes.value.length > 0
-    && nodes.value.every(dimensions.ready))
+  function fitBounds(rect: Rect, options: FitBoundsOptions = {}) {
+    const { width, height } = size.value
+    if (busy.value || !width || !height || ![rect.x, rect.y, rect.width, rect.height].every(Number.isFinite)
+      || rect.width <= 0 || rect.height <= 0) return false
+    const { padding = 40 } = options
+    function pad(side: 'top' | 'right' | 'bottom' | 'left') {
+      const value = typeof padding === 'number' ? padding : padding[side] ?? 0
+      return Number.isFinite(value) ? Math.max(0, value) : 40
+    }
+    const left = pad('left'), right = pad('right'), top = pad('top'), bottom = pad('bottom')
+    const w = width - left - right, h = height - top - bottom
+    const min = positive(options.minZoom, limits.value.min)
+    const scale = clampZoom(Math.max(min, Math.min(w / rect.width, h / rect.height, positive(options.maxZoom, 1))))
+    return setViewport({
+      x: left + w / 2 - (rect.x + rect.width / 2) * scale,
+      y: top + h / 2 - (rect.y + rect.height / 2) * scale,
+      zoom: scale,
+    })
+  }
+
+  function fitView(options: FitViewOptions = {}) {
+    const settings = { ...props.fitViewOptions, ...options }
+    const rect = getNodesBounds(settings.nodes, settings)
+    return !!rect && fitBounds(rect, settings)
+  }
+
+  const ready = computed(() => {
+    if (!props.fitView || props.viewport || !size.value.width || !size.value.height) return false
+    const subset = included(props.fitViewOptions ?? {})
+    return subset.length > 0 && subset.every(node => node.hidden || dimensions.ready(node))
+  })
   let fitted = false
   watch([() => props.fitView, ready, busy], ([enabled, available, interacting]) => {
     if (!enabled) fitted = false
-    else if (!fitted && available && !interacting) {
-      fitView()
-      fitted = true
-    }
+    else if (!fitted && available && !interacting) fitted = fitView()
   })
 
   let observer: ResizeObserver | undefined
   onMounted(() => {
     if (!canvas.value) return
-    // * 平移沿用 Pointer Capture，双击交给画布事件，避免 D3 重复处理。
-    select(canvas.value).call(behavior).on('mousedown.zoom dblclick.zoom', null)
-    applyTransform(zoomIdentity.scale(zoom.value))
+    syncView(props.viewport ?? props.defaultViewport ?? getViewport())
     const { clientWidth, clientHeight } = canvas.value
     size.value = { width: clientWidth || 0, height: clientHeight || 0 }
     observer = new ResizeObserver(([entry]) => {
@@ -166,15 +209,14 @@ export function useViewport(props: FlowOptions, nodes: Ref<FlowNode[]>, canvas: 
   })
   onBeforeUnmount(() => {
     observer?.disconnect()
-    if (canvas.value) select(canvas.value).on('.zoom', null)
   })
 
   const viewApi = {
     screenToFlowPosition, flowToScreenPosition,
-    getViewport, setViewport, setCenter, zoomTo, fitView, resetView,
+    getViewport, setViewport, setCenter, zoomTo, getNodesBounds, fitBounds, fitView, resetView,
     zoomIn: () => zoomTo(zoom.value * 1.2),
     zoomOut: () => zoomTo(zoom.value / 1.2),
     panBy: (dx: number, dy: number) => setViewport({ x: pan.value.x + dx, y: pan.value.y + dy }),
   }
-  return { pan, zoom, visibleArea, translateTo, limits, viewApi }
+  return { grid, snap, keys, pan, zoom, visibleArea, translateTo, limits, viewApi }
 }

@@ -1,4 +1,4 @@
-import { computed, ref, shallowRef, watch, type Ref } from 'vue'
+import { computed, ref, shallowRef, type Ref } from 'vue'
 import type { FlowNode, FlowEdge, FlowOptions, MyVueFlowEvents, Point, HandleType } from '../types.js'
 import { useBeforeHooks } from './useBeforeHooks.js'
 import { useNodeDimensions } from './useNodeDimensions.js'
@@ -26,14 +26,14 @@ export function useFlowState(props: Options, nodes: Ref<FlowNode[]>, edges: Ref<
   const suppressClick = ref(false)
   const activePointer = ref<number | null>(null)
   const panStart = ref<Point & { pointerId: number, pointerX: number, pointerY: number } | null>(null)
-  const marquee = ref<{ start: Point, end: Point, pointerId: number, additive: boolean } | null>(null)
+  const marquee = ref<{ start: Point, end: Point, pointerStart: Point, pointerId: number, additive: boolean } | null>(null)
   const draft = shallowRef<ConnectionDraft | null>(null)
 
   const edgeOptions = (edge: FlowEdge) => ({ ...props.defaultEdgeOptions, ...edge })
   const placing = computed(() => !props.readOnly && !!props.placingNode)
-  const canSelect = (node: FlowNode) => node.selectable ?? props.elementsSelectable
-  const canDrag = (node: FlowNode) => !props.readOnly && (node.draggable ?? props.nodesDraggable)
-  const canConnect = (node: FlowNode) => !props.readOnly && !placing.value && (node.connectable ?? props.nodesConnectable)
+  const canSelect = (node: FlowNode) => !node.hidden && (node.selectable ?? props.elementsSelectable)
+  const canDrag = (node: FlowNode) => !node.hidden && !props.readOnly && (node.draggable ?? props.nodesDraggable)
+  const canConnect = (node: FlowNode) => !node.hidden && !props.readOnly && !placing.value && (node.connectable ?? props.nodesConnectable)
   const canMarquee = computed(() => props.elementsSelectable || nodes.value.some(canSelect))
   const { check, pending, cancelPending } = useBeforeHooks(props, nodes, edges)
   const busy = computed(() => !!pending.value || activePointer.value !== null || !!draft.value || !!panStart.value || !!marquee.value)
@@ -47,21 +47,19 @@ export function useFlowState(props: Options, nodes: Ref<FlowNode[]>, edges: Ref<
   }
 
   const dimensions = useNodeDimensions(props)
-  const { pan, zoom, visibleArea, translateTo, limits, viewApi } = useViewport(props, nodes, canvas, busy, dimensions)
+  const { pan, zoom, visibleArea, translateTo, limits, viewApi, grid, snap, keys } = useViewport(
+    props, nodes, canvas, busy, dimensions, view => emit('viewport-change', view),
+  )
 
   function canvasPoint(event: MouseEvent) {
-    return viewApi.screenToFlowPosition({ x: event.clientX, y: event.clientY })
+    return viewApi.screenToFlowPosition({ x: event.clientX, y: event.clientY }, { snapToGrid: false })
   }
-
-  watch([() => pan.value.x, () => pan.value.y, zoom], ([x, y, zoom]) => {
-    emit('viewport-change', { x, y, zoom })
-  })
 
   return {
     props, nodes, edges, edgeOptions, byId, emit, ...dimensions, canvas, canvasPoint,
     suppressClick, activePointer, panStart, marquee, draft, placing, canSelect, canMarquee, canDrag, canConnect,
     check, pending, cancelPending, busy, canStart, canWrite,
-    pan, zoom, visibleArea, translateTo, limits, viewApi,
+    grid, snap, keys, pan, zoom, visibleArea, translateTo, limits, viewApi,
   }
 }
 

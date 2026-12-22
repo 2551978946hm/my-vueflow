@@ -37,6 +37,7 @@ export interface FlowNode<Data = unknown> extends Point {
   type?: string
   label?: string
   data?: Data
+  hidden?: boolean
   dragHandle?: string
   sourcePosition?: HandlePosition | null
   targetPosition?: HandlePosition | null
@@ -121,10 +122,20 @@ export interface Viewport extends Point {
   zoom: number
 }
 
-export interface FitViewOptions {
-  padding?: number
+export type SnapGrid = readonly [number, number]
+export type CoordinateExtent = readonly [readonly [number, number], readonly [number, number]]
+export interface BoundsOptions {
+  nodes?: readonly (string | Pick<FlowNode, 'id'>)[]
+  includeHiddenNodes?: boolean
+}
+
+export interface FitBoundsOptions {
+  padding?: number | Partial<Record<PanelSide, number>>
+  minZoom?: number
   maxZoom?: number
 }
+
+export interface FitViewOptions extends FitBoundsOptions, BoundsOptions {}
 
 export interface FlowSelection {
   nodes: FlowNode[]
@@ -147,6 +158,20 @@ export type BeforeHook<T> = (payload: T) => boolean | Promise<boolean>
 export interface FlowOptions {
   nodeTypes?: Record<string, Component>
   edgeTypes?: Record<string, Component>
+  snapToGrid?: boolean
+  snapGrid?: SnapGrid
+  panOnDrag?: boolean | readonly number[]
+  selectionOnDrag?: boolean
+  paneDragThreshold?: number
+  defaultViewport?: Viewport
+  viewport?: Viewport
+  translateExtent?: CoordinateExtent
+  zoomOnScroll?: boolean
+  panOnScroll?: boolean
+  panOnScrollMode?: 'free' | 'horizontal' | 'vertical'
+  panOnScrollSpeed?: number
+  zoomActivationKeyCode?: string | readonly string[] | null
+  preventScrolling?: boolean
   nodeDragThreshold?: number
   defaultEdgeOptions?: EdgeOptions
   edgesReconnectable?: boolean
@@ -210,7 +235,7 @@ export interface MyVueFlowInstance {
   addEdge(edge: FlowEdge): Promise<boolean>
   updateEdge(key: EdgeKey, patch: EdgePatch): Promise<boolean>
   removeEdge(key: EdgeKey): Promise<boolean>
-  screenToFlowPosition(point: Point): Point
+  screenToFlowPosition(point: Point, options?: { snapToGrid?: boolean }): Point
   flowToScreenPosition(point: Point): Point
   getViewport(): Viewport
   setViewport(viewport: Partial<Viewport>): boolean
@@ -219,6 +244,8 @@ export interface MyVueFlowInstance {
   zoomTo(scale: number): boolean
   zoomIn(): boolean
   zoomOut(): boolean
+  getNodesBounds(nodes?: BoundsOptions['nodes'], options?: Pick<BoundsOptions, 'includeHiddenNodes'>): Rect | null
+  fitBounds(bounds: Rect, options?: FitBoundsOptions): boolean
   fitView(options?: FitViewOptions): boolean
   resetView(): boolean
 }
@@ -256,7 +283,7 @@ export type BackgroundVariant = 'dots' | 'lines' | 'cross'
 
 export interface BackgroundProps {
   variant?: BackgroundVariant
-  gap?: number
+  gap?: number | SnapGrid
   size?: number
   color?: string
 }

@@ -6,6 +6,7 @@ export const examples = {
   'custom-edge': '自定义连线',
   labels: '连线标签',
   bounds: '节点边界',
+  pane: '画布操作',
   viewport: '视图控制',
   panels: '画布组件',
   selection: '选择与框选',

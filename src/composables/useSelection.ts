@@ -17,7 +17,8 @@ export function useSelection(state: FlowState) {
   const selectedNodes = ref(new Set<string>())
   const selectedEdges = ref(new Set<FlowEdge>())
 
-  const selectable = (edge: FlowEdge) => state.edgeOptions(edge).selectable ?? props.elementsSelectable
+  const selectable = (edge: FlowEdge) => !byId.value.get(edge.source)?.hidden && !byId.value.get(edge.target)?.hidden
+    && (state.edgeOptions(edge).selectable ?? props.elementsSelectable)
   const deletable = (edge: FlowEdge) => state.edgeOptions(edge).deletable !== false
   const deletableEdges = computed(() => [...selectedEdges.value].filter(deletable))
   const deletableIds = computed(() => [...selectedNodes.value].filter(id => byId.value.get(id)?.deletable !== false))

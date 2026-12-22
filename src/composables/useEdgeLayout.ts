@@ -24,6 +24,7 @@ export function useEdgeLayout({ props, nodes, edges, byId, nodeSize, edgeOptions
   }
 
   const lines = computed(() => edges.value.flatMap(edge => {
+    if (byId.value.get(edge.source)?.hidden || byId.value.get(edge.target)?.hidden) return []
     const source = endpoint(edge.source, 'source', edge.sourceHandle)
     const target = endpoint(edge.target, 'target', edge.targetHandle)
     if (!source || !target) return []

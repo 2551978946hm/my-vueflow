@@ -1,4 +1,4 @@
-import { computed, onBeforeUnmount, ref, shallowReactive, watchEffect } from 'vue'
+import { computed, nextTick, onBeforeUnmount, ref, shallowReactive, watchEffect } from 'vue'
 import type { FlowNode, NodeDrag, NodePress, Point } from '../types.js'
 import { constrainDrag } from '../core/geometry.js'
 import type { FlowState } from './useFlowState.js'
@@ -108,7 +108,10 @@ export function useNodeDrag(state: FlowState, selection: Selection) {
     const x = (event.clientX - pointerStart.x + initialPan.x - pan.value.x) / zoom.value
     const y = (event.clientY - pointerStart.y + initialPan.y - pan.value.y) / zoom.value
     if (x || y) suppressClick.value = true
-    const { dx, dy } = constrainDrag(x, y, dragRects(), dragBounds.value)
+    // * 只吸附按下的节点，组内成员共享同一个位移。
+    const origin = press.value.nodeStart
+    const snapped = state.snap({ x: origin.x + x, y: origin.y + y })
+    const { dx, dy } = constrainDrag(snapped.x - origin.x, snapped.y - origin.y, dragRects(), dragBounds.value)
     if (lastDrag) return applyDrag(node, dx, dy)
     if (!dx && !dy) return
     const group = { node, nodes: nodes.value.filter(item => dragGroup.has(item.id)) }
@@ -153,8 +156,13 @@ export function useNodeDrag(state: FlowState, selection: Selection) {
       const next = constrainDrag(dx - vx * step, dy - vy * step, dragRects(), dragBounds.value)
       if (next.dx === dx && next.dy === dy) return stopAutoPan()
       // * 只平移节点在矩形内实际可移动的距离，保持 D3 变换与节点同步。
+      const previous = pan.value
       translateTo(0, 0, [pan.value.x + (dx - next.dx) * zoom.value, pan.value.y + (dy - next.dy) * zoom.value])
-      applyDrag(node, next.dx, next.dy)
+      // * 受控视口要等父级回写。按实际平移量重算，避免触边后节点继续漂移。
+      nextTick(() => {
+        if (!queuedMove || !lastDrag || (previous.x === pan.value.x && previous.y === pan.value.y)) return
+        moveNode(node, queuedMove)
+      })
     })
   }
 
