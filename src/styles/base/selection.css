@@ -15,7 +15,7 @@
   pointer-events: auto;
   cursor: move;
 }
-.mvf__node:focus-visible, .mvf__edge:focus-visible {
+.mvf__node:focus-visible {
   outline: 2px dashed var(--mvf-color-primary);
   outline-offset: 4px;
 }

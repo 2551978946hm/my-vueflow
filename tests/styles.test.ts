@@ -25,3 +25,10 @@ test('published CSS resolves theme variables within the canvas', () => {
   assert.match(css, /var\(--mvf-color-primary\)/)
   assert.match(css, /var\(--mvf-handle-color\)/)
 })
+
+test('连线的焦点提示沿路径显示，节点保留键盘焦点框', () => {
+  assert.match(css, /\.mvf__edge:focus\s*\{[^}]*outline:\s*(?:none|0)/)
+  assert.doesNotMatch(css, /\.mvf__edge:focus-visible\s*\{[^}]*outline:/)
+  assert.match(css, /\.mvf__edge:focus-visible \.mvf__edge-path\s*\{[^}]*stroke:/)
+  assert.match(css, /\.mvf__node:focus-visible\s*\{[^}]*outline:/)
+})
