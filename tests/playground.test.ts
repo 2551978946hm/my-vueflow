@@ -34,6 +34,7 @@ test('组件、教学步骤和实战案例使用独立的路由路径', () => {
   assert.equal(examplePath('custom-node'), '/examples/custom-node')
   assert.equal(examplePath('learn-01-2'), '/learn/01/2')
   assert.equal(examplePath('learn-10-5'), '/learn/10/5')
+  assert.equal(examplePath('performance'), '/cases/performance')
   assert.equal(examplePath('approval'), '/cases/approval')
 })
 

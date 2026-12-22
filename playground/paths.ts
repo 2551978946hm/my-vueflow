@@ -1,7 +1,8 @@
 export function examplePath(id: string) {
+  if (id === 'approval' || id === 'performance') return '/cases/' + id
   const lesson = /^learn-(\d+)-(\d+)$/.exec(id)
   if (lesson) return `/learn/${lesson[1]}/${lesson[2]}`
-  return id === 'approval' ? '/cases/approval' : '/examples/' + encodeURIComponent(id)
+  return '/examples/' + encodeURIComponent(id)
 }
 
 // * 旧地址的查询参数在 # 外，分享内容则占用了整个片段。先迁移再初始化路由。

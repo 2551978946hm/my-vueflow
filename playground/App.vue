@@ -108,8 +108,10 @@ onUnmounted(() => {
             </svg>
           </template>
         </ElSwitch>
-        <ElButton :disabled="!workbench?.ready" @click="workbench?.reset()">重置</ElButton>
-        <ElButton type="primary" :disabled="!workbench?.ready" @click="workbench?.share()">分享</ElButton>
+        <template v-if="id !== 'performance'">
+          <ElButton :disabled="!workbench?.ready" @click="workbench?.reset()">重置</ElButton>
+          <ElButton type="primary" :disabled="!workbench?.ready" @click="workbench?.share()">分享</ElButton>
+        </template>
       </nav>
     </header>
     <div class="workspace">

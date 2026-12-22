@@ -12,7 +12,7 @@ export const router = createRouter({
     ...Object.keys(catalog).map(id => ({
       path: examplePath(id),
       name: id,
-      component: Workbench,
+      component: id === 'performance' ? () => import('./performance/Benchmark.vue') : Workbench,
       props: { id },
     })),
     { path: '/:pathMatch(.*)*', redirect: examplePath('basic') },
