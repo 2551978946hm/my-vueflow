@@ -39,4 +39,4 @@
   border: 1px solid #dce3eb;
 }
 .mvf__edge--selected { @apply text-accent; }
-.mvf__edge-label--selected { @apply border-accent bg-[#ecf5ff] text-accent; }
+.mvf__edge--selected .mvf__edge-path { stroke: currentColor; }

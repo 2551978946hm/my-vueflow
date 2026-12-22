@@ -43,4 +43,6 @@
 @media (prefers-reduced-motion: reduce) {
   .mvf__edge--animated .mvf__edge-path { animation: none; }
 }
+/* * SVG 分组的轮廓会框住整条曲线，键盘焦点改由可见路径提示。 */
+.mvf__edge:focus { outline: none; }
 .mvf__edge:focus-visible .mvf__edge-path { stroke: var(--mvf-color-primary); }
