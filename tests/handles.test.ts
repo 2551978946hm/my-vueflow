@@ -33,7 +33,7 @@ test('custom and legacy edges use the correct ports', async t => {
   const extra = ref(true)
   const connections: FlowEdge[] = []
   const ended: (FlowEdge | null)[] = []
-  const started: Pick<FlowEdge, 'source' | 'sourceHandle'>[] = []
+  const started: (Pick<FlowEdge, 'source' | 'sourceHandle'> | Pick<FlowEdge, 'target' | 'targetHandle'>)[] = []
   const nodeTypes = {
     custom: () => h('div', [
       h(Handle, { id: 'in', type: 'target', position: 'left' }),
@@ -189,4 +189,70 @@ test('connection radius uses flow coordinates and direct hits take priority over
   direct = 'c'
   source.props.onPointerup(pointer(210))
   assert.equal(edges.value[1].target, 'c')
+})
+
+test('builtin ports allow one side or neither and explicit handles keep their own offsets', () => {
+  assert.deepEqual(layoutHandles([], undefined, { sourcePosition: null, targetPosition: null }), [])
+  const output = layoutHandles([], undefined, { sourcePosition: 'bottom', targetPosition: null })
+  assert.deepEqual(output.map(p => [p.type, p.x, p.y]), [['source', 49, 52]])
+  const input = layoutHandles([{ type: 'target', position: 'left', offset: { y: 10 }, size: 18 }])
+  assert.deepEqual(input.map(p => [p.type, p.x, p.y, p.size]), [['target', 0, 36, 18]])
+})
+
+test('reverse gestures normalize endpoints, honor initiating validator and recheck locks after async approval', async t => {
+  browserMocks.ResizeObserver = class { observe() {} unobserve() {} disconnect() {} }
+  const root = element('root')
+  const edges = ref<FlowEdge[]>([])
+  const enabled = ref(true)
+  const start = ref(false)
+  const accept = ref(true)
+  const valid = ref(true)
+  let resolve!: (allowed: boolean) => void
+  const nodeTypes = {
+    from: () => h('div', [h(Handle, { id: 'out', type: 'source', position: 'right', isConnectableEnd: accept.value })]),
+    to: () => h('div', [h(Handle, { id: 'in', type: 'target', position: 'left', isConnectable: enabled.value,
+      isConnectableStart: start.value, isValidConnection: edge => valid.value && edge.source === 'a' })]),
+  }
+  const app = renderer.createApp({ render: () => h(MyVueFlow, {
+    nodes: [{ id: 'a', type: 'from', x: 0, y: 0 }, { id: 'b', type: 'to', x: 300, y: 0 }],
+    nodeTypes, edges: edges.value, 'onUpdate:edges': value => { edges.value = value },
+    isValidConnection: () => false, beforeConnect: () => new Promise<boolean>(done => { resolve = done }),
+  }) })
+  app.mount(root)
+  t.after(() => { app.unmount(); delete browserMocks.ResizeObserver; delete browserMocks.document })
+  await nextTick()
+  const canvas = tree(root).find(el => el.tag === 'section')!
+  browserMocks.document = { elementFromPoint: () => canvas }
+  Object.assign(canvas, { closest: (s: string) => s === '[data-mvf-canvas]' ? canvas : null })
+  const input = tree(root).find(el => el.props['data-mvf-input'] === 'b')!
+  const event = { button: 0, isPrimary: true, pointerId: 1, currentTarget: input, clientX: 102, clientY: 26, stopPropagation() {} }
+  const drag = async () => {
+    input.props.onPointerdown(event)
+    input.props.onPointermove(event)
+    await nextTick()
+    const state = tree(root).find(el => el.props['data-mvf-output'] === 'a')!.props.class
+    input.props.onPointerup(event)
+    return state
+  }
+  assert.doesNotMatch((await drag())!, /--valid/)
+  start.value = true
+  accept.value = false
+  await nextTick()
+  assert.match((await drag())!, /--invalid/)
+  accept.value = true
+  await nextTick()
+  for (const flag of [enabled, valid, accept]) {
+    assert.match((await drag())!, /--valid/)
+    flag.value = false
+    await nextTick()
+    resolve(true)
+    await nextTick()
+    assert.equal(edges.value.length, 0)
+    flag.value = true
+    await nextTick()
+  }
+  await drag()
+  resolve(true)
+  await nextTick()
+  assert.deepEqual(edges.value, [{ source: 'a', sourceHandle: 'out', target: 'b', targetHandle: 'in' }])
 })

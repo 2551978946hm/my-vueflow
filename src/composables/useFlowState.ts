@@ -1,8 +1,18 @@
-import { computed, ref, watch, type Ref } from 'vue'
-import type { FlowNode, FlowEdge, FlowOptions, MyVueFlowEvents, Point } from '../types.js'
+import { computed, ref, shallowRef, watch, type Ref } from 'vue'
+import type { FlowNode, FlowEdge, FlowOptions, MyVueFlowEvents, Point, HandleType } from '../types.js'
 import { useBeforeHooks } from './useBeforeHooks.js'
 import { useNodeDimensions } from './useNodeDimensions.js'
 import { useViewport } from './useViewport.js'
+
+export interface ConnectionDraft {
+  nodeId: string
+  type: HandleType
+  handle?: string
+  previous?: FlowEdge
+  pointerId: number
+  point: Point
+  candidate?: FlowEdge
+}
 
 type FlowEmit = <K extends keyof MyVueFlowEvents>(name: K, ...args: MyVueFlowEvents[K]) => void
 type Options = FlowOptions & Required<Pick<FlowOptions, 'nodesDraggable' | 'nodesConnectable' | 'elementsSelectable'>>
@@ -17,8 +27,9 @@ export function useFlowState(props: Options, nodes: Ref<FlowNode[]>, edges: Ref<
   const activePointer = ref<number | null>(null)
   const panStart = ref<Point & { pointerId: number, pointerX: number, pointerY: number } | null>(null)
   const marquee = ref<{ start: Point, end: Point, pointerId: number, additive: boolean } | null>(null)
-  const draft = ref<{ source: string, sourceHandle?: string, pointerId: number, point: Point, candidate?: FlowEdge } | null>(null)
+  const draft = shallowRef<ConnectionDraft | null>(null)
 
+  const edgeOptions = (edge: FlowEdge) => ({ ...props.defaultEdgeOptions, ...edge })
   const placing = computed(() => !props.readOnly && !!props.placingNode)
   const canSelect = (node: FlowNode) => node.selectable ?? props.elementsSelectable
   const canDrag = (node: FlowNode) => !props.readOnly && (node.draggable ?? props.nodesDraggable)
@@ -47,7 +58,7 @@ export function useFlowState(props: Options, nodes: Ref<FlowNode[]>, edges: Ref<
   })
 
   return {
-    props, nodes, edges, byId, emit, ...dimensions, canvas, canvasPoint,
+    props, nodes, edges, edgeOptions, byId, emit, ...dimensions, canvas, canvasPoint,
     suppressClick, activePointer, panStart, marquee, draft, placing, canSelect, canMarquee, canDrag, canConnect,
     check, pending, cancelPending, busy, canStart, canWrite,
     pan, zoom, visibleArea, translateTo, limits, viewApi,

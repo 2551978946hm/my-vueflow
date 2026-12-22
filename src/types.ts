@@ -14,7 +14,19 @@ export type NodeBounds = Rect
 export type HandlePosition = 'top' | 'right' | 'bottom' | 'left'
 export type HandleType = 'source' | 'target'
 
-export interface HandleProps {
+export type ConnectionValidator = (connection: Connection) => boolean
+
+export interface HandleOptions {
+  isConnectable?: boolean
+  isConnectableStart?: boolean
+  isConnectableEnd?: boolean
+  isValidConnection?: ConnectionValidator
+  size?: number
+  offset?: Partial<Point>
+  style?: StyleValue
+}
+
+export interface HandleProps extends HandleOptions {
   id: string
   type: HandleType
   position: HandlePosition
@@ -25,6 +37,9 @@ export interface FlowNode<Data = unknown> extends Point {
   type?: string
   label?: string
   data?: Data
+  dragHandle?: string
+  sourcePosition?: HandlePosition | null
+  targetPosition?: HandlePosition | null
   draggable?: boolean
   selectable?: boolean
   connectable?: boolean
@@ -44,9 +59,28 @@ export interface Connection {
   targetHandle?: string
 }
 
-export interface FlowEdge<Data = unknown> extends Connection {
-  id?: string
+export interface EdgeMarker {
+  type: 'arrow' | 'arrowclosed'
+  color?: string
+  width?: number
+  height?: number
+}
+
+export interface EdgeOptions {
   type?: string
+  selectable?: boolean
+  deletable?: boolean
+  reconnectable?: boolean | HandleType
+  stroke?: string
+  strokeWidth?: number
+  strokeDasharray?: string | number
+  markerStart?: EdgeMarker | null
+  markerEnd?: EdgeMarker | null
+}
+
+export interface FlowEdge<Data = unknown> extends Connection, EdgeOptions {
+  selected?: boolean
+  id?: string
   label?: string
   data?: Data
 }
@@ -113,6 +147,10 @@ export type BeforeHook<T> = (payload: T) => boolean | Promise<boolean>
 export interface FlowOptions {
   nodeTypes?: Record<string, Component>
   edgeTypes?: Record<string, Component>
+  nodeDragThreshold?: number
+  defaultEdgeOptions?: EdgeOptions
+  edgesReconnectable?: boolean
+  isValidConnection?: ConnectionValidator
   nodeBounds?: NodeBounds
   autoPanOnNodeDrag?: boolean
   beforeSelect?: BeforeHook<FlowSelection>
@@ -148,7 +186,10 @@ export type MyVueFlowEvents = {
   'node-drag-stop': [drag: NodeDrag]
   'edge-click': [edge: FlowEdge, event: MouseEvent]
   'edge-dblclick': [edge: FlowEdge]
-  'connect-start': [start: Pick<Connection, 'source' | 'sourceHandle'>]
+  'connect-start': [start: Pick<Connection, 'source' | 'sourceHandle'> | Pick<Connection, 'target' | 'targetHandle'>]
+  'reconnect-start': [edge: FlowEdge, end: HandleType]
+  reconnect: [previous: FlowEdge, edge: FlowEdge]
+  'reconnect-end': [previous: FlowEdge, edge: FlowEdge | null]
   connect: [edge: FlowEdge]
   'connect-end': [edge: FlowEdge | null]
   'canvas-click': [point: Point, event: MouseEvent]

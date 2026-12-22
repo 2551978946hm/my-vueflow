@@ -20,7 +20,10 @@
 | `node-click`、`edge-click` | 第一个参数为节点或连线，第二个为原生点击事件。点击标签也触发连线点击 |
 | `canvas-click`、`canvas-dblclick` | 空白处单击或双击，依次传入画布坐标 `{ x, y }` 和原生事件。平移、框选和放置不触发单击 |
 | `node-drag-start`、`node-drag`、`node-drag-stop` | 返回 `{ node, nodes }`，包含主节点和本次拖动的全部节点。首次实际移动时报告起始位置，移动时和正常松开时报告最新位置 |
-| `connect-start` | 从输出端口开始连线时返回 `{ source, sourceHandle }` |
+| `connect-start` | 正向发起时返回 `{ source, sourceHandle }`，反向发起时返回 `{ target, targetHandle }` |
+| `reconnect-start` | 原边、拖动端（`source` 或 `target`） |
+| `reconnect` | 成功重连时依次返回原边和新边，已更新模型，不再触发 `connect` |
+| `reconnect-end` | 原边、结果边。取消、未改变端点或校验失败时第二个参数为 `null` |
 | `connect` | 成功创建连线后返回新连线。组件已经更新 `v-model:edges`，无需再次添加 |
 | `connect-end` | 每次连线操作结束时触发，成功返回新连线，取消、重复或无效连接返回 `null` |
 | `selection-change` | 选中成员变化时返回 `{ nodes, edges }`。一次框选只通知一次，清空时返回两个空数组，移动选中节点不会重复通知 |

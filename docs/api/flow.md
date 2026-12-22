@@ -24,6 +24,10 @@
 | `nodeTypes` | `Record<string, Component>` | 空对象 |
 | [`edgeTypes`](./base-edge.md) | `Record<string, Component>` | 未设置，使用内置渲染 |
 | `nodeBounds` | `NodeBounds`（即 `Rect`） | 未设置，无限制 |
+| `nodeDragThreshold` | number | 1 个屏幕像素 |
+| `defaultEdgeOptions` | `EdgeOptions` | 未设置，单边属性优先 |
+| `edgesReconnectable` | boolean | true |
+| `isValidConnection` | `ConnectionValidator` | 未设置，见[端口规则](./handle.md) |
 | `autoPanOnNodeDrag` | boolean | true |
 | [`connectionRadius`](./handle.md#端口吸附) | number | 20 个画布单位，设为 0 仅响应直接命中 |
 | `placingNode`、`fitView`、`readOnly` | boolean | false |
@@ -37,6 +41,43 @@
 [基础示例](../examples/basic.md) · [实例方法](./methods.md) · [交互事件](./events.md)
 
 <PlaygroundLink example="basic" />
+
+## 节点拖动与端口
+
+在节点上设置 `dragHandle: '.title'` 可限定从标题栏开始拖动。指针移动距离超过 `nodeDragThreshold` 才开始拖动，按屏幕像素计算，不受画布缩放影响。设为 0 时一有位移即可拖动。
+
+在自定义节点内，用 `nodrag` 保留控件的焦点和点击，用 `nowheel` 将滚轮交给内部列表，用 `nopan` 禁止启动画布平移。节点内部本身也不会触发仅在画布空白处监听的平移。
+
+内置节点的 `targetPosition` 默认为 `'left'`，`sourcePosition` 默认为 `'right'`。均可设为四个方向之一或 `null`。例如开始节点设置 `targetPosition: null` 只保留输出，结束节点设置 `sourcePosition: null` 只保留输入。两者均为 `null` 时没有端口。显式注册的 Handle 优先。
+
+## 连线配置
+
+[试用连线编辑](../examples/connections.md) · [重连事件](./events.md)
+
+```ts
+const defaultEdgeOptions: EdgeOptions = {
+  type: 'smoothstep', stroke: '#64748b', strokeWidth: 2,
+  markerEnd: { type: 'arrowclosed', width: 9, height: 10 },
+}
+const edges: FlowEdge[] = [
+  { source: 'a', target: 'b', strokeDasharray: '5 4', reconnectable: 'target' },
+]
+```
+
+把默认配置传给画布的 `defaultEdgeOptions`。以下字段可由单条边覆盖。
+
+| 字段 | 行为 |
+| --- | --- |
+| `type` | 默认贝塞尔曲线，可选 `straight`、`step`、`smoothstep`。同名自定义组件优先，自行绘制样式和箭头 |
+| `stroke`、`strokeWidth`、`strokeDasharray` | 内置路径的颜色、宽度与虚线间隔。透明点击区保持 14 个屏幕像素 |
+| `markerStart`、`markerEnd` | 默认仅有终点箭头。设为 `null` 关闭该端，或指定 `type` 为 `arrow`（开口）或 `arrowclosed`（实心）。可选 `color`、沿线长度 `width` 和横向宽度 `height` |
+| `selectable` | 默认跟随 `elementsSelectable`，影响点击、标签和框选 |
+| `deletable` | 默认允许。设为 false 后单独删除会失败，批量删除会跳过该边。删除相邻节点仍会级联清理关联边 |
+| `reconnectable` | 默认跟随 `edgesReconnectable`。布尔值控制两端，也可用 `source` 或 `target` 只开放一端 |
+
+在单条边上显式设置 `selected` 可从外部选中或取消选中。用户的选择通过 `v-model:edges` 回写该字段，未提供该字段时由画布内部记录选择。
+
+悬停或选中连线后，拖动端点旁的小圆圈即可重连。固定端作为发起端，使用与新建连接相同的权限和校验。成功后保留 ID、标签、样式和业务数据。取消、松在空白处或校验失败均保留原边。
 
 ## 节点交互权限
 

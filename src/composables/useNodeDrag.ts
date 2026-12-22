@@ -13,6 +13,7 @@ export function useNodeDrag(state: FlowState, selection: Selection) {
 
   const press = ref<NodePress | null>(null)
   const dragGroup = shallowReactive(new Map<string, Point>())
+  const dragging = ref(false)
   let lastDrag: NodeDrag | null = null
   let initialPan: Point
   let frame: number | undefined
@@ -29,9 +30,20 @@ export function useNodeDrag(state: FlowState, selection: Selection) {
     }
   })
 
+  function matchesWithin(event: MouseEvent, selector: string) {
+    const target = event.target as Element | null
+    try {
+      const match = target?.closest?.(selector)
+      return !!match && (event.currentTarget as Element).contains(match)
+    } catch {
+      return false
+    }
+  }
+
   function recordPress(node: FlowNode, event: PointerEvent) {
     if (!canStart(event)) return
     suppressClick.value = false
+    if (matchesWithin(event, '.nodrag, input, textarea, select, button, [contenteditable="true"]')) return
     canvas.value?.focus({ preventScroll: true })
     if (event.metaKey || event.ctrlKey) {
       if (canSelect(node)) toggleNode(node.id)
@@ -44,7 +56,7 @@ export function useNodeDrag(state: FlowState, selection: Selection) {
     }
     emit('node-press', press.value)
     const start = press.value
-    if (canDrag(node)) {
+    if (canDrag(node) && (!node.dragHandle || matchesWithin(event, node.dragHandle))) {
       initialPan = { ...pan.value }
       activePointer.value = event.pointerId
       const target = event.currentTarget as Element
@@ -84,12 +96,14 @@ export function useNodeDrag(state: FlowState, selection: Selection) {
   function moveNode(node: FlowNode, event: PointerEvent) {
     if (activePointer.value !== event.pointerId || press.value?.nodeId !== node.id) return
 
+    const { pointerStart } = press.value
+    const distance = Math.hypot(event.clientX - pointerStart.x, event.clientY - pointerStart.y)
+    if (!lastDrag && !suppressClick.value && distance <= Math.max(0, props.nodeDragThreshold ?? 1)) return
     queuedMove = event
     if (pending.value) {
       suppressClick.value = true
       return
     }
-    const { pointerStart } = press.value
     // * 抵消拖动期间视口的累计平移，让抓取点跟随指针。
     const x = (event.clientX - pointerStart.x + initialPan.x - pan.value.x) / zoom.value
     const y = (event.clientY - pointerStart.y + initialPan.y - pan.value.y) / zoom.value
@@ -100,6 +114,7 @@ export function useNodeDrag(state: FlowState, selection: Selection) {
     const group = { node, nodes: nodes.value.filter(item => dragGroup.has(item.id)) }
     return check('beforeDrag', group, allowed => {
       if (!allowed || !canDrag(node)) return cancelDrag()
+      dragging.value = true
       lastDrag = group
       emit('node-drag-start', group)
       if (queuedMove && queuedMove !== event) moveNode(node, queuedMove)
@@ -168,10 +183,11 @@ export function useNodeDrag(state: FlowState, selection: Selection) {
     stopAutoPan()
     activePointer.value = null
     queuedMove = null
+    dragging.value = false
     lastDrag = null
     dragGroup.clear()
     if (pending.value === 'beforeDrag') cancelPending()
   }
 
-  return { press, recordPress, moveNode, endDrag }
+  return { press, dragging, recordPress, moveNode, endDrag }
 }
