@@ -17,3 +17,5 @@
 [切换画布组件](../examples/panels.md) · [查看完整导入示例](./flow.md#可选画布组件)
 
 <PlaygroundLink example="panels" />
+
+`offset` 可用单个数值或 `[x, y]` 指定画布单位的网格偏移，默认为 0。`lineWidth` 单独控制线条和十字的线宽，省略时沿用 `size`。偏移只改变背景显示。

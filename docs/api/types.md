@@ -6,8 +6,8 @@
 
 | 用途 | 导出类型 |
 | --- | --- |
-| 坐标与视图 | `Point`、`Rect`、`Viewport`、`FitViewOptions`、`FitBoundsOptions`、`BoundsOptions`、`NodeBounds`、`SnapGrid`、`CoordinateExtent` |
-| 节点与连线 | `FlowNode`、`NodeProps`、`FlowEdge`、`EdgeProps`、`EdgeEndpoint`、`BaseEdgeProps`、`Connection`、`EdgeKey`、`NodePatch`、`EdgePatch`、`EdgeOptions`、`EdgeMarker` |
+| 坐标与视图 | `Point`、`Rect`、`Viewport`、`ViewportOptions`、`ViewportSource`、`FitViewOptions`、`FitBoundsOptions`、`BoundsOptions`、`NodeBounds`、`SnapGrid`、`CoordinateExtent` |
+| 节点与连线 | `FlowNode`、`NodeProps`、`FlowEdge`、`EdgeProps`、`EdgeEndpoint`、`BaseEdgeProps`、`Connection`、`ConnectionQuery`、`ConnectionLineProps`、`PathOptions`、`EdgeKey`、`NodePatch`、`EdgePatch`、`EdgeOptions`、`EdgeMarker` |
 | 交互 | `NodePress`、`NodeDrag`、`FlowSelection`、`BeforeHook` |
 | 组件 | `FlowOptions`、`MyVueFlowProps`、`MyVueFlowInstance`、`MyVueFlowEvents`、`MyVueFlowSlots`、`MyVueFlowListeners`、`ToolbarProps` |
 | 端口与面板 | `HandleProps`、`HandleOptions`、`ConnectionValidator`、`HandleType`、`HandlePosition`、`PanelPosition`、`BackgroundVariant`、`BackgroundProps`、`MiniMapProps`、`ControlsProps`、`PanelProps`、`PanelSide`、`PanelSlots`、`PanelToggleProps` |
@@ -61,7 +61,7 @@ function onDragStop({ node }: MyVueFlowEvents['node-drag-stop'][0]) {
 | 可选画布组件 | `BackgroundProps`、`BackgroundVariant`、`MiniMapProps`、`ControlsProps`、`PanelProps`、`PanelSide`、`PanelSlots`、`PanelToggleProps`、`PanelPosition` |
 | 事件与钩子 | `MyVueFlowEvents`（事件名到参数元组）、`MyVueFlowListeners`、`NodePress`、`NodeDrag`、`FlowSelection`、`BeforeHook<T>` |
 | 坐标与视图 | `Point`、`Rect`、`NodeBounds`、`Viewport`、`FitViewOptions` |
-| 组件实例 | `MyVueFlowInstance` 覆盖全部 19 个方法，也可以使用 `InstanceType<typeof MyVueFlow>` |
+| 组件实例 | `MyVueFlowInstance` 覆盖全部公开方法，也可以使用 `InstanceType<typeof MyVueFlow>` |
 
 业务数据默认是 `unknown`。自定义组件可用 `defineProps<NodeProps<{ owner: string }>>()` 声明自己的数据结构，见 [审核节点示例](https://github.com/2551978946hm/my-vueflow/blob/main/tests/types/ReviewNode.vue)。`getNode` 和 `getEdge` 未找到时返回 `undefined`，`connect-end` 在取消时传入 `null`，调用方需处理这些情况。
 

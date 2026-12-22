@@ -34,6 +34,8 @@ const sections: Section[] = [
     text: 'API', link: '/api', title: 'API 参考', index: '接口索引',
     pages: {
       flow: 'MyVueFlow',
+      interactions: '节点、连线与框选',
+      viewport: '视口与手势',
       handle: 'Handle',
       'base-edge': 'BaseEdge',
       background: 'Background',
